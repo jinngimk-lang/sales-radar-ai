@@ -1,6 +1,6 @@
 # Sales Radar AI Project Blueprint
 
-Last updated: 2026-09-01
+Last updated: 2026-12-23
 Owner intent: build Sales Radar AI into an evidence-first buyer/seller opportunity and sales operating workspace, continuously maintained within explicit safety and truth boundaries.
 
 ## 1. North star
@@ -50,7 +50,7 @@ These modes must change the actual search intent sent to the crawler/MCP gateway
 
 ## 4. Core workspace information architecture
 
-Primary navigation is:
+The local delivery branch replaces the entry screen with product-first global discovery, saved sources and invitation-only negotiations. The original operations workspace is available under 更多工具.
 
 1. **AI 工作台** — conversational command center and tool orchestration.
 2. **目标** — persistent commercial targets and their state.
@@ -62,7 +62,8 @@ Primary navigation is:
 
 Current route mapping:
 
-- `/app/home` -> AI 工作台
+- `/app/home` -> 全球发现 / 我的收藏 / 洽谈室
+- `/app/command` -> AI 工作台
 - `/app/targets` -> 目标
 - `/app/market` -> 推荐 / 市场雷达
 - `/app/discover` -> 搜索
@@ -278,6 +279,12 @@ Current goals:
 Current delivery branch: `agent/runtime-truth-workspace-smoke-20260901`, tracked by PR #75.
 
 ## 12. Dated decision record
+
+### 2026-12-23 — Product discovery and three-party negotiation
+
+The first screen accepts a product and carries seller, buyer or intermediary intent. A bounded local vocabulary works without AI. Explicitly configured SkillRouter chat completions can contribute application hypotheses, English keywords and checks. Only public source adapters supply accounts. First-party page observations, queries through the existing crawler, EU TED notices and World Bank project notices are separate lanes. TED and World Bank do not replace generic web discovery. Unknown web roles stay unverified. Original pages and procurement roles stay visible with each candidate. No new route writes CRM facts, external messages or purchase intent.
+
+Dedicated room membership grants admit at most one member per role. A room can record internal messages and revision-specific acknowledgements. Its messages are independent of external outreach receipts, legal signatures and orders. Local preview uses Node SQLite. Hosted rooms require a separate explicit PostgreSQL connection. No shared database is provisioned on this branch. See docs/global-discovery.md for scope and rollback.
 
 ### 2026-09-01 — Add a provider-neutral sales-system orchestration boundary
 

@@ -1,4 +1,5 @@
 import { crawlerSearchRuntime } from './crawler-gateway-client.js'
+import { plannerCapability } from '../trade/planner.js'
 
 const TASK_PREFIX = 'sf1_'
 const TASK_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -154,6 +155,7 @@ export function runtimeCapabilities(env = process.env) {
   const crawlerEnabled = crawler.available
   const provider = crawlerEnabled ? crawler.provider : null
   return {
+    productPlanner: plannerCapability(env),
     marketResearch: {
       enabled: crawlerEnabled,
       provider,

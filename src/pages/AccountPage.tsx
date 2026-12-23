@@ -81,6 +81,7 @@ export function AccountPage() {
           </div>
         ) : capabilities ? (
           <div className="divide-y divide-black/[0.06]">
+            {capabilities.productPlanner&&<CapabilityRow title="产品行业规划 · 配置" capability={capabilities.productPlanner} />}
             <CapabilityRow title="市场联网研究" capability={capabilities.marketResearch} />
             <CapabilityRow title="AI 个性化话术" capability={capabilities.salesAI} />
             <CapabilityRow title="GPT 销售执行器" capability={capabilities.salesAgent} />
@@ -101,6 +102,7 @@ export function normalizeRuntimeCapabilities(
   value: Partial<RuntimeCapabilities> | null | undefined,
 ): RuntimeCapabilities {
   return {
+    productPlanner: value?.productPlanner,
     marketResearch: value?.marketResearch ?? UNAVAILABLE_CAPABILITY,
     salesAI: value?.salesAI ?? UNAVAILABLE_CAPABILITY,
     salesAgent: value?.salesAgent ?? UNAVAILABLE_CAPABILITY,

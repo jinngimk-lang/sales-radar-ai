@@ -43,7 +43,8 @@ test('market research loading copy stays user-facing and never exposes crawler i
 test('settings and navigation are concise and expose the active marketplace operating sequence', () => {
   assert.doesNotMatch(layout, /item\.desc/)
   assert.doesNotMatch(layout, /真实来源模式/)
-  assert.match(layout, /to: '\/app\/home', label: 'AI 工作台'/)
+  assert.match(layout, /to: '\/app\/home', label: '全球发现'/)
+  assert.match(layout, /to: '\/app\/command', label: 'AI 工作台'/)
   assert.match(layout, /to: '\/app\/targets', label: '目标'/)
   assert.match(layout, /to: '\/app\/market', label: '推荐'/)
   assert.match(layout, /to: '\/app\/discover', label: '搜索'/)

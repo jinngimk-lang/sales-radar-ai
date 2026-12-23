@@ -1,6 +1,7 @@
 import { handleMarketResearchFallback } from './market-research-fallback.js'
 import { handleCrawlerSearchResults } from './crawl4ai-fallback.js'
 import { handleServerlessFallback } from './serverless-fallback.js'
+import { tradeApi } from '../trade/handler.js'
 
 const HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -60,6 +61,15 @@ function buildRequestBody(request) {
 export default async function handler(request, response) {
   const backendOrigin = normalizeOrigin(process.env.BACKEND_ORIGIN)
   const proxyPath = readProxyPath(request.query.path)
+
+  if (proxyPath.startsWith('trade/')) {
+    response.setHeader('Cache-Control', 'no-store')
+    if (request.method !== 'POST' || !request.headers['content-type']?.startsWith('application/json')) {
+      return response.status(405).json({error:'POST JSON required'})
+    }
+    const [code,body]=await tradeApi(proxyPath,request.body,request.headers['x-real-ip'] || request.socket?.remoteAddress)
+    return response.status(code).json(body)
+  }
 
   if (!backendOrigin) {
     const marketHandled = await handleMarketResearchFallback(

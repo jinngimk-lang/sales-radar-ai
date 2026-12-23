@@ -190,12 +190,19 @@ async function fetchText(fetcher, url, timeoutMs = DEFAULT_TIMEOUT_MS) {
 
 async function searchOneQuery(fetcher, query, maxResults) {
   const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`
-  const ddg = await fetchText(fetcher, ddgUrl)
+  const ddg = await fetchText(fetcher, ddgUrl, 2800).catch(() => ({ text: '' }))
   let results = keepUsefulSearchResults(parseDuckDuckGoHtml(ddg.text, maxResults))
   if (results.length > 0) return results
 
   const bingUrl = `https://www.bing.com/search?q=${encodeURIComponent(query)}&count=${Math.min(Math.max(maxResults, 1), 20)}`
-  const bing = await fetchText(fetcher, bingUrl)
+  let bing = await fetchText(fetcher, bingUrl, 4500)
+  if (bing.response.status >= 300 && bing.response.status < 400) {
+    const redirect = new URL(bing.response.headers.get('location') || '', bingUrl)
+    if (redirect.origin === 'https://cn.bing.com' && redirect.pathname === '/search') {
+      bing = await fetchText(fetcher, redirect.href, 4500)
+    }
+  }
+  if (!bing.response.ok) throw new Error('Search engine unavailable')
   results = keepUsefulSearchResults(parseBingHtml(bing.text, maxResults))
   return results
 }
@@ -314,7 +321,15 @@ export async function crawlEmbeddedPage(
       url: current,
       title: stripHtml(titleMatch?.[1] ?? '') || null,
       content,
-      metadata: { crawler: 'embedded-html-crawler' },
+      metadata: {
+        crawler: 'embedded-html-crawler',
+        // Preserve the link's source page. Attribution and profile validation happen downstream.
+        socialLinks: [...new Set(Array.from(
+          html.replace(/<!--[\s\S]*?-->|<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi,' ')
+            .matchAll(/<a\b[^>]*?\shref\s*=\s*["'](https:\/\/(?:[\w-]+\.)*(?:linkedin\.com|facebook\.com|youtube\.com|instagram\.com|tiktok\.com|x\.com)\/[^"'\s?#]{1,180})[^"']*["']/gi),
+          match=>match[1]
+        ))].slice(0,30),
+      },
       statusCode: response.status,
     }
   }

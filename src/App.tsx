@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 
+const TradeHome = lazy(() => import('@/features/trade/TradeHome').then(m => ({ default:m.TradeHome })))
+
 const AICommandCenterPage = lazy(() =>
   import('@/pages/AICommandCenterPage').then((module) => ({
     default: module.AICommandCenterPage,
@@ -58,10 +60,11 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Navigate to="/app/home" replace />} />
 
+      <Route path="/app/home" element={<Suspense fallback={<PageFallback />}><TradeHome /></Suspense>} />
       <Route path="/app" element={<AppLayout />}>
         <Route index element={<Navigate to="/app/home" replace />} />
         <Route
-          path="home"
+          path="command"
           element={
             <Suspense fallback={<PageFallback />}>
               <AICommandCenterPage />

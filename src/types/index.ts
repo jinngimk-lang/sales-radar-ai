@@ -1067,6 +1067,7 @@ export interface RuntimeCapability {
 }
 
 export interface RuntimeCapabilities {
+  productPlanner?: RuntimeCapability
   marketResearch: RuntimeCapability
   salesAI: RuntimeCapability
   salesAgent?: RuntimeCapability

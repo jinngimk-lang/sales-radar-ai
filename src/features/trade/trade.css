@@ -1,0 +1,1337 @@
+.trade {
+  --accent: #245bed;
+  --muted: #68778e;
+  --line: #e0e6ef;
+  min-height: 100vh;
+  background: #f6f8fc;
+  color: #121e38;
+  font:
+    14px/1.55 Inter,
+    'Segoe UI',
+    'Microsoft YaHei',
+    'PingFang SC',
+    sans-serif;
+  letter-spacing: 0.01em;
+}
+.trade button,
+.trade a,
+.trade select,
+.trade summary {
+  cursor: pointer;
+  transition:
+    color 0.17s,
+    background 0.17s,
+    box-shadow 0.17s,
+    border-color 0.17s;
+}
+.trade button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.trade :focus-visible {
+  outline: 3px solid #669aff;
+  outline-offset: 2px;
+}
+.trade button,
+.trade summary,
+.trade .text-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.trade .wrap {
+  width: min(1240px, 89%);
+  margin: auto;
+}
+.trade .sky {
+  color: white;
+  background:
+    radial-gradient(ellipse 49% 128% at 82% 105%, #164fc6 0%, #0e317b 34%, transparent 87%),
+    linear-gradient(114deg, #060f28, #0c2050 70%, #08193f);
+  overflow: clip;
+  position: relative;
+}
+.trade .sky:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.6;
+  background:
+    radial-gradient(circle, #99dfff 0, transparent 1px) 11px 7px/121px 89px,
+    radial-gradient(circle, #759dff 0, transparent 1.2px) 80px 28px/180px 137px;
+  mask-image: linear-gradient(100deg, transparent 34%, black);
+}
+.trade .tr-nav {
+  height: 72px;
+  border-bottom: 1px solid #daeaff1f;
+  position: relative;
+  z-index: 4;
+  background: #07132f75;
+}
+.trade:has(.tr-rooms) .sky,
+.trade:has(.sky:not(:has(.hero))) .sky {
+  overflow: visible;
+}
+.trade .tr-nav .wrap,
+.trade .tr-row,
+.trade .tr-between,
+.trade .tr-actions,
+.trade .filters,
+.trade .selectors,
+.trade .account-head,
+.trade .card-bottom,
+.trade .card-bottom > div,
+.trade .subject,
+.trade .progress,
+.trade .roles,
+.trade .area,
+.trade .examples,
+.trade .tr-select,
+.trade .filter-tabs,
+.trade .tr-nav nav {
+  display: flex;
+  align-items: center;
+}
+.trade .tr-nav .wrap,
+.trade .tr-between,
+.trade .filters,
+.trade .card-bottom {
+  justify-content: space-between;
+}
+.trade .tr-nav .wrap,
+.trade .tr-nav nav,
+.trade .tr-nav details,
+.trade .tr-nav summary {
+  height: 100%;
+}
+.trade .tr-logo {
+  font-weight: 720;
+  font-size: 22px;
+  letter-spacing: -0.85px;
+  gap: 5px;
+}
+.trade .tr-logo span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 5px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #499fff, #2052ff);
+  box-shadow:
+    inset 0 0 0 1px #ffffff39,
+    0 4px 18px #104fe44d;
+}
+.trade .tr-logo svg {
+  width: 27px;
+  height: 27px;
+  stroke-width: 1.8;
+}
+.trade .tr-logo b {
+  color: #79b7ff;
+  font-weight: 650;
+}
+.trade .tr-nav nav {
+  gap: 36px;
+  margin-right: 5%;
+}
+.trade .tr-nav nav button,
+.trade .tr-nav summary,
+.trade .tr-actions button,
+.trade .tr-actions a {
+  color: #bfcee9;
+  font-size: 14px;
+  height: 100%;
+  position: relative;
+  gap: 9px;
+}
+.trade .tr-nav nav button:hover,
+.trade .tr-nav summary:hover,
+.trade .tr-actions button:hover,
+.trade .tr-nav nav [aria-current] {
+  color: white;
+}
+.trade .tr-nav nav svg,
+.trade .tr-actions svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.75;
+}
+.trade .tr-nav nav [aria-current] {
+  font-weight: 600;
+}
+.trade .tr-nav nav [aria-current]:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  right: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: #689eff;
+  box-shadow: 0 -2px 12px #4b92ff8c;
+}
+.trade .tr-nav nav [aria-current] svg {
+  color: #82bbff;
+}
+.trade .tr-nav details {
+  position: relative;
+}
+.trade .tr-nav summary {
+  list-style: none;
+}
+.trade .tr-nav summary::-webkit-details-marker {
+  display: none;
+}
+.trade .tr-nav summary svg:last-child {
+  width: 14px;
+}
+.trade .tr-nav details > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% - 4px);
+  width: 178px;
+  background: white;
+  padding: 7px;
+  border-radius: 14px;
+  box-shadow: 0 10px 38px #030f3633;
+  color: #253653;
+}
+.trade .tr-nav details a {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+.trade .tr-nav details a:hover {
+  background: #eef3ff;
+}
+.trade .tr-actions {
+  gap: 21px;
+}
+.trade .tr-actions a {
+  padding: 9px;
+  background: #ffffff10;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+}
+.trade .tr-actions svg {
+  width: 19px;
+  height: 19px;
+}
+.trade .tr-actions i {
+  height: 20px;
+  width: 1px;
+  background: #ffffff2b;
+}
+.trade .hero {
+  position: relative;
+}
+.trade .hero-copy {
+  padding: 55px 0 53px;
+  width: min(62%, 710px);
+  position: relative;
+  z-index: 2;
+}
+.trade .earth {
+  position: absolute;
+  right: -7%;
+  width: min(60vw, 795px);
+  max-width: none;
+  top: calc(50% + 106px);
+  transform: translateY(-50%);
+  cursor: grab;
+  touch-action: pan-y;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 26%, #000);
+}
+.trade .earth:active {
+  cursor: grabbing;
+}
+.trade .roles {
+  width: fit-content;
+  border: 1px solid #deeaff29;
+  background: #d1e2ff0d;
+  padding: 4px;
+  border-radius: 13px;
+  gap: 2px;
+}
+.trade .roles button {
+  padding: 8px 19px;
+  color: #bfcee8;
+  border-radius: 9px;
+  font-weight: 500;
+  line-height: 20px;
+  gap: 8px;
+}
+.trade .roles button[aria-pressed='true'] {
+  background: #ffffff;
+  color: #17325d;
+  font-weight: 650;
+  box-shadow: 0 2px 7px #0014444a;
+}
+.trade .roles button[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.trade .roles button:hover:not([aria-pressed='true']) {
+  background: #ffffff12;
+}
+.trade h1 {
+  font-size: clamp(35px, 3.45vw, 54px);
+  letter-spacing: -0.035em;
+  font-weight: 720;
+  line-height: 1.3;
+  margin: 23px 0 10px;
+}
+.trade h1 span {
+  background: linear-gradient(105deg, #77acff 5%, #7ce6ff 92%);
+  color: transparent;
+  background-clip: text;
+}
+.trade .hero-copy > p {
+  color: #b4c7e8;
+  font-size: 16px;
+  letter-spacing: 0.025em;
+}
+.trade .finder {
+  margin-top: 31px;
+  border-radius: 16px;
+  height: 68px;
+  padding: 7px 7px 7px 21px;
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  background: #fff;
+  color: #7685a0;
+  box-shadow:
+    0 0 0 5px #6693ff26,
+    0 14px 35px #00174657;
+}
+.trade .finder > svg {
+  width: 22px;
+  flex-shrink: 0;
+}
+.trade .finder > input {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  color: #162749;
+  background: white;
+  font-size: 16px;
+}
+.trade .finder input::placeholder {
+  color: #8995ab;
+}
+.trade .finder:focus-within {
+  box-shadow: 0 0 0 4px #779cff7d;
+}
+.trade .area {
+  gap: 6px;
+  padding-left: 17px;
+  border-left: 1px solid #d9dfec;
+  font-size: 15px;
+  color: #324564;
+}
+.trade .area > svg {
+  width: 17px;
+}
+.trade .launch,
+.trade .tr-btn.blue {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 3px 7px #235be72e;
+}
+.trade .launch {
+  height: 100%;
+  padding: 0 23px;
+  border-radius: 11px;
+  font-size: 16px;
+  gap: 12px;
+  font-weight: 600;
+}
+.trade .launch svg {
+  width: 19px;
+}
+.trade .launch:hover,
+.trade .blue:hover {
+  background: #1745cf;
+}
+.trade .examples {
+  margin-top: 23px;
+  color: #9fb4d8;
+  gap: 12px;
+  font-size: 13px;
+}
+.trade .examples button {
+  border-radius: 20px;
+  background: #eef5ff0c;
+  border: 1px solid #e0edff2b;
+  padding: 5px 12px;
+  color: #d1dff9;
+}
+.trade .examples svg {
+  color: #96b0df;
+}
+.trade .examples {
+  flex-wrap: wrap;
+}
+.trade .model-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #c1d4fc;
+}
+.trade .model-choice input {
+  appearance: none;
+  width: 29px;
+  height: 17px;
+  border-radius: 20px;
+  background: #55688d;
+  padding: 3px;
+  cursor: pointer;
+}
+.trade .model-choice input:checked {
+  background: #376ff0;
+}
+.trade .model-choice input:before {
+  content: '';
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+}
+.trade .model-choice input:checked:before {
+  transform: translateX(12px);
+}
+.trade .examples button:hover {
+  border-color: #9cbaf9;
+  background: #dae9ff24;
+}
+.trade .tr-main {
+  padding: 34px 0 60px;
+}
+.trade .tr-row,
+.trade .tr-between {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.trade .result-title > .tr-row:first-child {
+  gap: 10px;
+}
+.trade h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.trade .number {
+  background: #e8eefc;
+  color: #3365de;
+  padding: 2px 9px;
+  font-size: 14px;
+  border-radius: 8px;
+  font-weight: 650;
+}
+.trade .subject {
+  color: #59677e;
+  margin-left: 7px;
+  gap: 6px;
+  border-left: 1px solid #cfd8ea;
+  padding-left: 16px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.trade .subject svg,
+.trade .progress svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.trade .tr-btn,
+.trade .selectors .tr-select {
+  border: 1px solid #dce3ef;
+  background: white;
+  padding: 9px 15px;
+  color: #344767;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.trade .tr-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.trade .tr-btn.soft {
+  background: #edf3ff;
+  border-color: #d2e1ff;
+  color: #2356d7;
+}
+.trade .tr-btn.soft span {
+  font-weight: 700;
+  margin-left: 1px;
+}
+.trade .tr-btn:hover:not(.blue),
+.trade .selectors .tr-select:hover {
+  background: #e3edff;
+  color: var(--accent);
+  border-color: #abc6fe;
+}
+.trade .filters {
+  gap: 20px;
+  margin: 19px 0 20px;
+}
+.trade .filter-tabs {
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.trade .filter-tabs button {
+  font-weight: 530;
+  color: #5b6983;
+  border-radius: 9px;
+  padding: 8px 15px;
+}
+.trade .filter-tabs button[aria-pressed='true'] {
+  color: white;
+  background: #192d50;
+  font-weight: 600;
+}
+.trade .filter-tabs button:hover:not([aria-pressed='true']) {
+  background: #e6edfa;
+}
+.trade .selectors {
+  gap: 10px;
+  color: #65748d;
+  flex-shrink: 0;
+}
+.trade .selectors .tr-select {
+  padding: 0;
+  font-size: 13px;
+  box-shadow: 0 1px 2px #334c7105;
+}
+.trade .tr-select {
+  position: relative;
+}
+.trade .tr-select select {
+  appearance: none;
+  field-sizing: content;
+  min-width: 62px;
+  max-width: 170px;
+  background: transparent;
+  padding: 4px 22px 4px 0;
+  line-height: 1.5;
+}
+.trade .selectors select {
+  padding: 8px 30px 8px 13px;
+}
+.trade .tr-select svg {
+  pointer-events: none;
+  position: absolute;
+  right: 3px;
+}
+.trade .selectors .tr-select svg {
+  right: 10px;
+}
+.trade .results {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.trade .result,
+.trade .panel,
+.trade .room-line {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  box-shadow:
+    0 3px 9px #15295904,
+    0 1px 2px #16244c03;
+  padding: 23px;
+}
+.trade .result {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  cursor: pointer;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.trade .result:hover {
+  border-color: #b3c8fa;
+  box-shadow: 0 6px 20px #1a478f0e;
+}
+.trade .account-head {
+  gap: 14px;
+}
+.trade .account-head > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.trade .mark {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: #fff;
+  border: 1px solid #e6ebf3;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.trade .mark img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  border-radius: 7px;
+}
+.trade h3 {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 670;
+  letter-spacing: -0.35px;
+}
+.trade .result h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trade .account-head p,
+.trade .fine,
+.trade .progress,
+.trade footer,
+.trade .context {
+  font-size: 13px;
+  color: var(--muted);
+}
+.trade .account-head p {
+  margin-top: 4px;
+}
+.trade .account-head em {
+  font-style: normal;
+  margin: 0 8px;
+}
+.trade .save {
+  align-self: flex-start;
+  padding: 4px;
+  color: #8694aa;
+}
+.trade .save:hover,
+.trade .save.on {
+  color: var(--accent);
+}
+.trade .abstract {
+  color: #516079;
+  line-height: 1.84;
+  margin: 17px 0 19px;
+  display: -webkit-box;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.trade .card-bottom {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #edf0f6;
+  gap: 8px;
+}
+.trade .card-bottom > div {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.trade .profile,
+.trade .profile i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.trade .profile i {
+  width: 23px;
+  height: 23px;
+  background: #edf2fa;
+  color: #526886;
+  border-radius: 7px;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: bold;
+}
+.trade .profile:hover {
+  opacity: 0.75;
+}
+.trade .profile.full {
+  color: #354565;
+  gap: 6px;
+}
+.trade i[data-platform='Instagram'] {
+  background: linear-gradient(40deg, #ffb743, #e5347b, #8a39d7);
+  color: white;
+}
+.trade i[data-platform='Facebook'] {
+  background: #2376f1;
+  color: white;
+}
+.trade i[data-platform='LinkedIn'] {
+  background: #0a70b8;
+  color: white;
+}
+.trade i[data-platform='TikTok'],
+.trade i[data-platform='X'] {
+  background: #161b27;
+  color: white;
+}
+.trade i[data-platform='YouTube'] {
+  background: #ec3030;
+  color: white;
+}
+.trade .details,
+.trade .text-link {
+  color: #2159db;
+  gap: 4px;
+  font-weight: 560;
+  font-size: 13px;
+}
+.trade .details:hover,
+.trade .text-link:hover {
+  text-decoration: underline;
+}
+.trade .context {
+  margin-bottom: 12px;
+}
+.trade .due {
+  font-size: 12px;
+  color: #566984;
+  margin: -6px 0 12px;
+}
+.trade .deadline-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #4d6589;
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 14px;
+}
+.trade .tr-guide {
+  background: white;
+  padding: 16px 20px;
+  margin: 18px 0;
+  border-radius: 14px;
+  border: 1px solid #dde5f2;
+  color: #354866;
+}
+.trade .tr-guide .tr-row {
+  gap: 8px;
+}
+.trade .tr-guide .tr-row:last-of-type {
+  margin-top: 11px;
+}
+.trade .tr-guide button {
+  color: #365a9f;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: #f1f5fe;
+  font-size: 13px;
+}
+.trade .tr-guide button:hover,
+.trade .tr-guide button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.trade .tr-guide p {
+  margin-top: 12px;
+  color: #526681;
+}
+.trade .tr-guide button,
+.trade .path-row b,
+.trade .tr-guide .fine {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.trade .tr-guide .tr-row,
+.trade .path-row div {
+  min-width: 0;
+}
+.trade-modal .path-row {
+  overflow-wrap: anywhere;
+}
+.trade .tr-guide .tr-row button {
+  max-width: 100%;
+}
+.trade .subject {
+  max-width: 100%;
+  line-height: 1.45;
+}
+.trade .tr-main .result-title > .tr-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.trade footer {
+  margin: 23px 0;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.trade footer button {
+  color: var(--accent);
+}
+.trade .progress {
+  margin: 14px 0 4px;
+  flex-wrap: wrap;
+  gap: 13px;
+}
+.trade .blank {
+  text-align: center;
+  padding: 60px 10px;
+  color: var(--muted);
+}
+.trade .blank > svg {
+  margin: 0 auto 15px;
+  width: 34px;
+  height: 34px;
+}
+.trade .blank h3 {
+  color: #172a4b;
+  margin-bottom: 8px;
+}
+.trade .more,
+.trade .blank button {
+  display: flex;
+  margin: 18px auto;
+}
+.trade .muted {
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 10px 0 18px;
+}
+.trade .tr-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b2150;
+  color: white;
+  border-radius: 10px;
+  box-shadow: 0 4px 30px #121d3440;
+  padding: 13px 20px;
+  z-index: 6;
+}
+.trade .tr-rooms {
+  max-width: 1020px;
+  margin: auto;
+}
+.trade .room-line {
+  display: flex;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 18px;
+  width: 100%;
+  margin: 12px 0;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.trade .room-line svg {
+  width: 18px;
+  flex-shrink: 0;
+}
+.trade .room-line svg:last-child {
+  margin-left: auto;
+}
+.trade form.panel {
+  max-width: 560px;
+  margin: 20px auto;
+  padding: 28px;
+}
+.trade .panel label,
+.trade-modal label {
+  display: block;
+  font-weight: 600;
+  margin: 15px 0;
+}
+.trade :is(.panel, .trade-modal) :is(input, textarea),
+.trade .panel select {
+  display: block;
+  background: #fff;
+  color: #1f3354;
+  font-weight: 400;
+  width: 100%;
+  border: 1px solid #d3ddee;
+  border-radius: 10px;
+  padding: 11px 12px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.trade :is(.panel, .trade-modal) .fine {
+  margin: 12px 0;
+}
+.trade [role='alert'] {
+  color: #b63d30;
+  margin: 10px 0;
+}
+.trade .conversation {
+  display: grid;
+  grid-template-columns: 1.75fr 1fr;
+  align-items: start;
+  gap: 20px;
+}
+.trade .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trade .member,
+.trade .invite {
+  border-radius: 10px;
+  background: #eef4ff;
+  padding: 9px 12px;
+  color: #194eac;
+  font-size: 13px;
+}
+.trade .invite {
+  margin-top: 14px;
+}
+.trade .invite input {
+  margin: 8px 0;
+}
+.trade .messages {
+  overflow-y: auto;
+  min-height: 230px;
+  max-height: 45vh;
+  padding: 15px 8px;
+}
+.trade .messages div {
+  margin: 10px 0;
+}
+.trade .messages small {
+  display: block;
+  color: #68778e;
+}
+.trade .messages div p,
+.trade .terms {
+  display: inline-block;
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: #f2f5fb;
+  margin: 5px 0;
+  white-space: pre-wrap;
+  max-width: 100%;
+  text-align: left;
+}
+.trade .mine {
+  text-align: right;
+}
+.trade .mine p {
+  background: #e4eeff !important;
+}
+.trade .panel .tr-row input {
+  flex: 1;
+  min-width: 110px;
+  margin: 0;
+}
+.trade .panel textarea {
+  margin-bottom: 15px;
+}
+.trade .tr-rooms h2 {
+  margin: 10px 0;
+}
+body:has(.trade-modal[open]) {
+  overflow: hidden;
+}
+.trade-modal {
+  background: transparent;
+  max-width: min(94vw, 565px);
+  width: 100%;
+  max-height: 92dvh;
+  color: #162741;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 21px;
+  margin: auto;
+  outline: none;
+}
+.trade-modal::backdrop {
+  background: #06133883;
+  backdrop-filter: blur(4px);
+}
+.trade-modal > div {
+  background: white;
+  padding: 24px 27px;
+  border-radius: 21px;
+  overflow-wrap: anywhere;
+}
+.trade-modal header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+  font-size: 18px;
+  gap: 10px;
+}
+.trade-modal header button {
+  background: #f4f7fb;
+  padding: 6px;
+  border-radius: 50%;
+  color: #4a5c73;
+}
+.trade-modal h4 {
+  font-weight: 650;
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.trade-modal section {
+  border-top: 1px solid #e5ebf3;
+  margin-top: 18px;
+  padding-top: 17px;
+}
+.trade-modal section p {
+  line-height: 1.8;
+  color: #4e617b;
+  margin: 5px 0;
+}
+.trade-modal section .text-link {
+  margin-top: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.trade .path-row {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  justify-content: flex-start;
+  border-radius: 11px;
+  padding: 12px;
+  gap: 12px;
+  margin-bottom: 6px;
+  background: #f5f8fc;
+  border: 1px solid transparent;
+}
+.trade .path-row[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #eaf1ff;
+}
+.trade .path-row p {
+  font-size: 13px;
+  margin-top: 3px;
+  color: #516079;
+}
+.trade .path-row svg {
+  width: 18px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.trade .path-row svg:last-child {
+  margin-left: auto;
+}
+.trade .spinning {
+  animation: spin 1s infinite linear;
+}
+@media (max-width: 1150px) {
+  .trade .wrap {
+    width: 92%;
+  }
+  .trade .tr-nav nav {
+    gap: 20px;
+    margin: 0;
+  }
+  .trade .hero-copy {
+    width: 65%;
+  }
+  .trade .earth {
+    right: -9%;
+    width: 67vw;
+  }
+  .trade .results {
+    gap: 12px;
+  }
+  .trade .result {
+    padding: 18px;
+  }
+  .trade .mark {
+    width: 44px;
+    height: 44px;
+  }
+  .trade .account-head {
+    gap: 10px;
+  }
+  .trade .filter-tabs button {
+    padding: 7px 10px;
+  }
+  .trade .card-bottom > div {
+    gap: 5px;
+  }
+}
+@media (max-width: 970px) {
+  .trade .results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .trade .tr-actions {
+    gap: 12px;
+  }
+  .trade .tr-actions i,
+  .trade .tr-nav nav svg:first-child {
+    display: none;
+  }
+  .trade .filters {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .trade .hero-copy {
+    width: 70%;
+  }
+  .trade .hero-copy > p {
+    font-size: 14px;
+  }
+  .trade .earth {
+    right: -20%;
+    width: 81vw;
+  }
+  .trade .finder {
+    padding-left: 12px;
+    gap: 8px;
+    height: 58px;
+  }
+  .trade .launch {
+    padding: 0 15px;
+    font-size: 14px;
+  }
+  .trade .area {
+    padding-left: 10px;
+  }
+  .trade .conversation {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 740px) {
+  .trade .tr-nav {
+    height: auto;
+  }
+  .trade .tr-nav .wrap {
+    flex-wrap: wrap;
+    padding-top: 14px;
+  }
+  .trade .tr-logo {
+    font-size: 19px;
+  }
+  .trade .tr-logo span {
+    width: 31px;
+    height: 31px;
+    border-radius: 9px;
+  }
+  .trade .tr-logo svg {
+    width: 24px;
+  }
+  .trade .tr-nav nav {
+    order: 3;
+    width: 100%;
+    height: 52px;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .trade .tr-nav nav button,
+  .trade .tr-nav summary {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .trade .tr-actions {
+    gap: 16px;
+  }
+  .trade .tr-actions a {
+    padding: 6px;
+  }
+  .trade .wrap {
+    width: 90%;
+  }
+  .trade .hero-copy {
+    width: 100%;
+    padding: 35px 0;
+  }
+  .trade .roles button {
+    padding: 6px 13px;
+    font-size: 13px;
+  }
+  .trade .roles {
+    background: #0c1f48bf;
+  }
+  .trade h1 {
+    font-size: clamp(25px, 6.7vw, 35px);
+    margin: 19px 0 9px;
+  }
+  .trade .hero-copy > p {
+    font-size: 13px;
+    width: 84%;
+    text-shadow: 0 1px 4px #081d47;
+  }
+  .trade .earth {
+    width: 114vw;
+    right: -60%;
+    top: 39%;
+    opacity: 0.51;
+    pointer-events: none;
+    mask-image: linear-gradient(90deg, transparent 2%, #000 50%);
+  }
+  .trade .finder {
+    height: 54px;
+    padding: 5px 5px 5px 12px;
+    border-radius: 12px;
+    margin-top: 23px;
+    gap: 6px;
+  }
+  .trade .finder > input {
+    font-size: 14px;
+  }
+  .trade .finder > svg,
+  .trade .area > svg,
+  .trade .launch svg {
+    display: none;
+  }
+  .trade .finder .tr-select select {
+    font-size: 13px;
+    min-width: 48px;
+    padding-right: 18px;
+  }
+  .trade .area {
+    padding-left: 9px;
+  }
+  .trade .launch {
+    padding: 0 13px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+  .trade .examples {
+    font-size: 12px;
+    gap: 6px;
+    margin-top: 17px;
+  }
+  .trade .examples button {
+    padding: 5px 9px;
+    gap: 3px;
+  }
+  .trade .examples svg {
+    display: none;
+  }
+  .trade .tr-main {
+    padding-top: 23px;
+  }
+  .trade h2 {
+    font-size: 20px;
+  }
+  .trade .result-title {
+    gap: 10px;
+  }
+  .trade .result-title .tr-row {
+    gap: 7px !important;
+  }
+  .trade .result-title .tr-btn {
+    padding: 7px 9px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .trade .subject {
+    font-size: 12px;
+    padding-left: 7px;
+    margin: 0;
+  }
+  .trade .subject svg {
+    display: none;
+  }
+  .trade .number {
+    padding: 1px 6px;
+    font-size: 12px;
+  }
+  .trade .selectors {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .trade .selectors select {
+    font-size: 12px;
+    max-width: 115px;
+    padding: 7px 23px 7px 9px;
+  }
+  .trade .selectors .tr-select svg {
+    right: 6px;
+  }
+  .trade .filter-tabs {
+    max-width: 100%;
+  }
+  .trade .filter-tabs button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .trade .filters {
+    margin: 14px 0;
+  }
+  .trade .progress {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .trade .results {
+    grid-template-columns: 1fr;
+  }
+  .trade .result {
+    padding: 19px;
+  }
+  .trade .mark {
+    width: 46px;
+    height: 46px;
+  }
+  .trade .abstract {
+    margin: 14px 0;
+  }
+  .trade .card-bottom {
+    padding-top: 13px;
+  }
+  .trade .card-bottom > div {
+    gap: 9px;
+  }
+  .trade .tr-select select {
+    max-width: 145px;
+  }
+  .trade-modal > div,
+  .trade .panel {
+    padding: 18px;
+  }
+  .trade .tr-actions svg {
+    width: 17px;
+  }
+  .trade footer {
+    font-size: 12px;
+  }
+  .trade .tr-btn {
+    padding: 8px 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trade * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (min-width: 741px) and (max-width: 970px) {
+  .trade .earth {
+    mask-image: linear-gradient(90deg, transparent 8%, #000 50%);
+  }
+}
+@media (max-width: 740px) {
+  .trade .hero-copy > p {
+    width: 90%;
+  }
+  .trade .filter-tabs {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .trade .filter-tabs button {
+    padding: 6px 7px;
+    font-size: 12px;
+  }
+}

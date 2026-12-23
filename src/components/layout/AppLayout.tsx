@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   Bot,
+  Compass,
   MessageSquareText,
   Radar,
   Search,
@@ -12,7 +13,8 @@ import { Logo } from '@/components/ui/Logo'
 import { cn } from '@/lib/utils'
 
 const WORKSPACE_ITEMS = [
-  { to: '/app/home', label: 'AI 工作台', icon: Bot },
+  { to: '/app/home', label: '全球发现', icon: Compass },
+  { to: '/app/command', label: 'AI 工作台', icon: Bot },
   { to: '/app/targets', label: '目标', icon: Target },
   { to: '/app/market', label: '推荐', icon: Radar },
   { to: '/app/discover', label: '搜索', icon: Search },
@@ -28,7 +30,7 @@ export function AppLayout() {
         <div className="flex h-[64px] items-center px-5">
           <Link
             to="/app/home"
-            aria-label="返回 Sales Radar AI 的 AI 工作台"
+            aria-label="返回全球发现"
             className="flex items-center gap-2.5"
           >
             <Logo variant="light" />
@@ -67,7 +69,7 @@ export function AppLayout() {
 
       <div className="app-workspace-canvas flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center justify-between border-b border-white/10 bg-brand-950 px-4 lg:hidden">
-          <Link to="/app/home" aria-label="返回 AI 工作台">
+          <Link to="/app/home" aria-label="返回全球发现">
             <Logo variant="light" />
           </Link>
           <div className="flex max-w-[calc(100vw-120px)] items-center gap-1 overflow-x-auto scrollbar-thin">

@@ -3,6 +3,8 @@ docs
 .agent
 dist
 api/*.test.js
+trade/*.test.js
+.trade.local
 scripts
 *.tsbuildinfo
 vite.config.js

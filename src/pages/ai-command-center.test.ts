@@ -6,11 +6,12 @@ async function readSource(path: string) {
   return readFile(new URL(path, import.meta.url), 'utf8')
 }
 
-test('workspace defaults to the GPT-style AI home and preserves drill-down routes', async () => {
+test('workspace defaults to product discovery, retaining the AI command center and drill-down routes', async () => {
   const app = await readSource('../App.tsx')
 
   assert.match(app, /AICommandCenterPage/)
-  assert.match(app, /path="home"/)
+  assert.match(app, /path="\/app\/home".*<TradeHome \/>/)
+  assert.match(app, /path="command"/)
   assert.match(app, /Navigate to="\/app\/home"/)
   assert.match(app, /path="market"/)
   assert.match(app, /path="discover"/)

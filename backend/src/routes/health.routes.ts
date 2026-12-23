@@ -25,7 +25,7 @@ healthRouter.get('/capabilities', (_request, response) => {
   const openaiRuntime = openAIRuntimeVerifier.getStatus()
   const exaEnabled = Boolean(process.env.EXA_API_KEY?.trim())
   const salesAIEnabled =
-    ['qwen', 'glm', 'kimi', 'openai'].includes(sales.provider) &&
+    ['qwen', 'glm', 'kimi', 'openai', 'skillrouter'].includes(sales.provider) &&
     Boolean(sales.apiKey && sales.baseUrl && sales.model)
   const salesAgentEnabled =
     agentRuntimeProvider === 'livekit'

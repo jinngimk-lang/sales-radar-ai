@@ -86,8 +86,8 @@ function stopPreview(preview) {
 
 async function main() {
   const preview = spawn(
-    'npm',
-    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173'],
+    process.execPath,
+    ['node_modules/vite/bin/vite.js', 'preview', '--config', 'vite.config.ts', '--host', '127.0.0.1', '--port', '4173','--strictPort'],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, NODE_ENV: 'production' },
@@ -118,6 +118,19 @@ async function main() {
     const pageErrors = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
 
+    await page.goto(BASE_URL + '/app/home', {waitUntil:'domcontentloaded'})
+    await page.waitForSelector('.result .save')
+    await waitForBodyIncludes(page,'Counter Culture Coffee')
+    await page.click('.save')
+    await page.click('.details')
+    await waitForBodyIncludes(page,'首次联系草稿')
+    await page.keyboard.press('Escape')
+    await page.click('.roles button:nth-child(2)')
+    await waitForBodyIncludes(page,'Caravela Coffee')
+    await page.setViewport({width:390, height:844})
+    if (await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw new Error('mobile overflow')
+    await page.setViewport({width:1440, height:1000})
+
     await page.goto(`${BASE_URL}/app/targets`, { waitUntil: 'networkidle0' })
     await page.waitForSelector('input[placeholder="例如：欧洲工业机器人买家"]')
 
@@ -132,7 +145,7 @@ async function main() {
     const desktopLabels = await page.$$eval('aside nav a', (links) =>
       links.map((link) => link.textContent?.trim()).filter(Boolean),
     )
-    const expectedLabels = ['AI 工作台', '目标', '推荐', '搜索', '沟通', '意向', '设置']
+    const expectedLabels = ['全球发现','AI 工作台', '目标', '推荐', '搜索', '沟通', '意向', '设置']
     if (JSON.stringify(desktopLabels) !== JSON.stringify(expectedLabels)) {
       throw new Error(`unexpected workspace navigation: ${JSON.stringify(desktopLabels)}`)
     }
@@ -194,6 +207,7 @@ async function main() {
         {
           ok: true,
           checks: [
+            'trade home, source details, role change and mobile width',
             'workspace navigation excludes Revenue',
             'saved target persists across reload',
             'clicked target -> Market Radar with targetId',

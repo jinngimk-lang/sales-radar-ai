@@ -24,6 +24,14 @@ interface ProviderDefaults {
 }
 
 const PROVIDER_DEFAULTS: Record<string, ProviderDefaults> = {
+  skillrouter: {
+    apiKeyVariable: 'SKILLROUTER_API_KEY',
+    baseUrlVariable: 'SKILLROUTER_BASE_URL',
+    modelVariable: 'SKILLROUTER_MODEL',
+    baseUrl: 'https://www.skillrouter.net/api/v1',
+    model: 'aragonclaude-flash',
+    timeoutMs: 30_000,
+  },
   qwen: {
     apiKeyVariable: 'QWEN_API_KEY',
     baseUrlVariable: 'QWEN_BASE_URL',
@@ -122,6 +130,9 @@ export class AIProviderFactory {
     private readonly fallback: AIProvider = ruleBasedAIProvider,
   ) {
     this.register(fallback)
+    if(config.provider==='skillrouter'){
+      this.register(new OpenAICompatibleAIProvider({...config,name:'skillrouter'}))
+    }
     this.register(
       new QwenAIProvider({
         apiKey: config.provider === 'qwen' ? config.apiKey : undefined,

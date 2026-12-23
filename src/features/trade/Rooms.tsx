@@ -1,0 +1,404 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, ChevronRight, MessagesSquare, Plus, Send, UserPlus } from 'lucide-react'
+import { api, CopyButton, read, write } from './components'
+import { Role, roles } from './planner'
+
+type Access = { id: string; token: string; role: Role; product: string }
+type Message = { role: Role; id: string; text: string; at: number }
+interface State extends Access {
+  owner: Role
+  local: boolean
+  members: { role: Role; name: string }[]
+  messages: Message[]
+  terms: string
+  revision: number
+  editor?: Role
+  agreed: Role[]
+}
+const keys = Object.keys(roles) as Role[]
+function problem(err: unknown) {
+  return err instanceof Error && /[\u4e00-\u9fff]/.test(err.message)
+    ? err.message
+    : '暂时无法连接，请稍后重试'
+}
+export function Rooms({
+  role,
+  product,
+  invite,
+  creating = false,
+  leave,
+}: {
+  role: Role
+  product: string
+  invite: string
+  creating?: boolean
+  leave: () => void
+}) {
+  const [recents, setRecents] = useState(() => read<Access[]>('rooms', []))
+  const [active, setActive] = useState<Access>()
+  const [form, show] = useState(creating || !!invite)
+  const [name, setName] = useState('')
+  const [current, setRole] = useState(role)
+  const [item, setProduct] = useState(product)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [roomId, secret, requested] = invite.split('.')
+  if (active)
+    return (
+      <Thread
+        key={active.token}
+        access={active}
+        exit={() => {
+          setActive(undefined)
+          show(false)
+        }}
+      />
+    )
+  return (
+    <div className="tr-rooms">
+      <div className="tr-between">
+        <h2>洽谈室</h2>
+        {!form && (
+          <button className="tr-btn blue" onClick={() => show(true)}>
+            <Plus />
+            新建洽谈
+          </button>
+        )}
+      </div>
+      {form ? (
+        <form
+          className="panel"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            setErr('')
+            try {
+              const result = await api<State>(
+                'rooms',
+                invite
+                  ? { action: 'join', id: roomId, invite: secret, name }
+                  : { action: 'create', role: current, product: item, name },
+              )
+              const access = {
+                id: result.id,
+                product: result.product,
+                token: result.token,
+                role: result.role,
+              }
+              const list = [access, ...read<Access[]>('rooms', [])]
+              write('rooms', list)
+              setRecents(list)
+              setActive(access)
+              if (invite) history.replaceState(null, '', location.pathname)
+            } catch (e) {
+              setErr(problem(e))
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <h3>
+            {invite ? '受邀加入 · ' + (roles[requested as Role] || '请核对身份') : '创建邀请制洽谈室'}
+          </h3>
+          <p className="muted">
+            加入后，室内成员可见你的称呼、消息与交易要点。请先核验对方身份，勿分享敏感资料。
+          </p>
+          {!invite && (
+            <>
+              <label>
+                我的身份
+                <select value={current} onChange={(e) => setRole(e.target.value as Role)}>
+                  {keys.map((k) => (
+                    <option key={k} value={k}>
+                      {roles[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                产品
+                <input
+                  maxLength={100}
+                  required
+                  value={item}
+                  onChange={(e) => setProduct(e.target.value)}
+                  placeholder="产品与规格"
+                />
+              </label>
+            </>
+          )}
+          <label>
+            对外称呼
+            <input
+              maxLength={40}
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="公司简称或昵称"
+            />
+          </label>
+          {err && <p role="alert">{err}</p>}
+          <div className="tr-row">
+            <button disabled={busy || !name.trim() || (!invite && !item.trim())} className="tr-btn blue">
+              {invite ? '确认加入' : '创建洽谈室'}
+            </button>
+            <button type="button" className="tr-btn" onClick={() => (invite ? leave() : show(false))}>
+              取消
+            </button>
+          </div>
+          {!invite && (
+            <p className="fine">
+              创建后可分别复制邀请链接。不会自动邀请推荐企业，也不会向外部平台发送消息。
+            </p>
+          )}
+        </form>
+      ) : (
+        <>
+          <p className="muted">本浏览器保存的成员入口。分享邀请后，对方可在同一服务上加入。</p>
+          {!recents.length && (
+            <div className="blank">
+              <MessagesSquare />
+              <h3>还没有洽谈</h3>
+              <p>创建一个房间，邀请买家、卖家或中间商共同核对需求。</p>
+            </div>
+          )}
+          {recents.map((a) => (
+            <button className="room-line" key={a.token} onClick={() => setActive(a)}>
+              <MessagesSquare />
+              {a.product} · {roles[a.role]}
+              <ChevronRight />
+            </button>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+function Thread({ access, exit }: { access: Access; exit: () => void }) {
+  const [room, setRoom] = useState<State>()
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [writing, setWriting] = useState<{ terms: string; revision: number }>()
+  const [message, setMessage] = useState('')
+  const [link, setLink] = useState('')
+  const [linkRole, setLinkRole] = useState<Role>()
+  const box = useRef<HTMLDivElement>(null)
+  const sequence = useRef(0),
+    sending = useRef(false)
+  const nonce = useRef('')
+  async function run(action: string, fields: Record<string, unknown> = {}) {
+    if (sending.current) return false
+    const seq = ++sequence.current
+    if (action !== 'read') {
+      sending.current = true
+      setBusy(true)
+    }
+    try {
+      const response = await api<State & { invite?: string }>('rooms', {
+        action,
+        id: access.id,
+        token: access.token,
+        ...fields,
+      })
+      if (seq !== sequence.current) return false
+      if (response.invite) {
+        setLinkRole(fields.role as Role)
+        setLink(
+          location.origin + '/app/home#invite=' + access.id + '.' + response.invite + '.' + fields.role,
+        )
+      } else setRoom(response)
+      setErr('')
+      return true
+    } catch (e) {
+      if (seq === sequence.current) setErr(problem(e))
+      return false
+    } finally {
+      if (action !== 'read') {
+        sending.current = false
+        setBusy(false)
+      }
+    }
+  }
+  useEffect(() => {
+    let disposed = false,
+      timer: number
+    const poll = async () => {
+      if (!document.hidden) await run('read')
+      if (!disposed) timer = window.setTimeout(poll, 4000)
+    }
+    void poll()
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      sequence.current++
+    }
+  }, [])
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight
+  }, [room?.messages.length])
+  return (
+    <div className="tr-rooms">
+      <button onClick={exit} className="text-link">
+        <ArrowLeft size={16} />
+        全部洽谈
+      </button>
+      <h2>{access.product}</h2>
+      {err && <p role="alert">{err}</p>}
+      {!room && !err && <p>正在读取消息…</p>}
+      {room && (
+        <>
+          <p className="muted">
+            {room.local ? '本机数据库 · 仅能从可访问此服务的浏览器加入。' : '共享数据库 · '}
+            成员身份由本人填写，消息每 4 秒刷新。
+          </p>
+          <div className="conversation">
+            <div className="panel">
+              <div className="tr-row">
+                {keys.map((k) => {
+                  const m = room.members.find((m) => m.role === k)
+                  return m ? (
+                    <span className="member" key={k}>
+                      {roles[k]} · {m.name}
+                      {room.role === k ? '（我）' : ''}
+                    </span>
+                  ) : room.owner === room.role ? (
+                    <button
+                      key={k}
+                      className="tr-btn"
+                      disabled={busy}
+                      onClick={() => run('invite', { role: k })}
+                    >
+                      <UserPlus />
+                      邀请{roles[k]}
+                    </button>
+                  ) : (
+                    <span className="fine" key={k}>
+                      {roles[k]}未加入
+                    </span>
+                  )
+                })}
+              </div>
+              {link && linkRole && !room.members.some((m) => m.role === linkRole) && (
+                <div className="invite">
+                  <p>
+                    {roles[linkRole]}专属链接 · 单次有效，24
+                    小时过期。再次生成会替换旧链接，持有者可查看室内历史记录。
+                  </p>
+                  <input
+                    aria-label="邀请链接"
+                    readOnly
+                    value={link}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <CopyButton value={link} label="复制邀请" />
+                </div>
+              )}
+              <div className="messages" aria-live="polite" ref={box}>
+                {!room.messages.length && <p className="muted">从产品规格、采购量和交期开始交流。</p>}
+                {room.messages.map((m) => (
+                  <div key={m.id} className={m.role === room.role ? 'mine' : ''}>
+                    <small>
+                      {roles[m.role]} · {new Date(m.at).toLocaleString()}
+                    </small>
+                    <p>{m.text}</p>
+                  </div>
+                ))}
+              </div>
+              <form
+                className="tr-row"
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!message.trim()) return
+                  nonce.current ||= crypto.randomUUID()
+                  if (await run('say', { text: message, clientId: nonce.current })) {
+                    setMessage('')
+                    nonce.current = ''
+                  }
+                }}
+              >
+                <input
+                  required
+                  maxLength={1600}
+                  disabled={busy}
+                  value={message}
+                  onChange={(e) => {
+                    nonce.current = ''
+                    setMessage(e.target.value)
+                  }}
+                  placeholder="发给室内所有成员"
+                  aria-label="消息"
+                />
+                <button disabled={busy || !message.trim()} className="tr-btn blue">
+                  <Send />
+                  发送
+                </button>
+              </form>
+            </div>
+            <div className="panel">
+              <h3>共同核对 {room.revision ? '· 第 ' + room.revision + ' 版' : ''}</h3>
+              <p className="muted">
+                建议写明规格、数量、币种、含税价格、交货地、样品、中间商职责与费用。修改后需重新确认。
+              </p>
+              {writing ? (
+                <>
+                  <textarea
+                    rows={8}
+                    aria-label="交易要点"
+                    maxLength={1200}
+                    value={writing.terms}
+                    onChange={(e) => setWriting({ ...writing, terms: e.target.value })}
+                  />
+                  <div className="tr-row">
+                    <button
+                      className="tr-btn blue"
+                      disabled={busy || !writing.terms.trim()}
+                      onClick={async () => {
+                        if (await run('terms', writing)) setWriting(undefined)
+                      }}
+                    >
+                      分享给所有人
+                    </button>
+                    <button className="text-link" onClick={() => setWriting(undefined)}>
+                      取消
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {room.terms && (
+                    <>
+                      <p className="terms">{room.terms}</p>
+                      <p className="fine">
+                        {room.editor && roles[room.editor]}更新 · 已确认{' '}
+                        {room.agreed.map((x) => roles[x]).join('、') || '暂无'}
+                      </p>
+                    </>
+                  )}
+                  <div className="tr-row">
+                    <button
+                      className="tr-btn"
+                      onClick={() => setWriting({ terms: room.terms, revision: room.revision })}
+                    >
+                      {room.terms ? '修改' : '填写要点'}
+                    </button>
+                    {room.terms && !room.agreed.includes(room.role) && (
+                      <button
+                        className="tr-btn blue"
+                        disabled={busy}
+                        onClick={() => run('agree', { revision: room.revision })}
+                      >
+                        <Check />
+                        确认本版
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+              <p className="fine">确认只记录成员对本版要点的反馈。订单、签约与付款需另行办理。</p>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

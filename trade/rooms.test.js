@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { roomService, memoryStore } from './rooms.js'
+
+test('a room admits each party explicitly once, protects private messages and records agreement to the latest terms', async () => {
+  const run = roomService(memoryStore())
+  const { id, token } = await run({
+    action: 'create',
+    role: 'broker',
+    name: 'M',
+    product: 'green coffee',
+  })
+  const owner = { id, token }
+  const invite = await run({ ...owner, action: 'invite', role: 'seller' })
+  const join = { id, action: 'join', invite: invite.invite, name: 'S' }
+  const s = await run(join)
+  await assert.rejects(run(join))
+  await assert.rejects(run({ action: 'read', id, token: invite.invite }))
+  await assert.rejects(run({ action: 'invite', id, token: s.token, role: 'buyer' }))
+  const { invite: b } = await run({ ...owner, action: 'invite', role: 'buyer' })
+  const buyer = await run({ id, action: 'join', invite: b, name: 'B' })
+  const sent = await run({
+    id,
+    token: s.token,
+    action: 'say',
+    text: 'sample',
+    role: 'buyer',
+    clientId: 'sample123',
+  })
+  await run({ id, token: s.token, action: 'say', text: 'sample', clientId: 'sample123' })
+  const state = await run({ id, token: buyer.token, action: 'read' })
+  assert.equal(state.messages[0].role, 'seller')
+  assert.equal(state.messages.length, 1)
+  assert.ok(sent.messages[0].id)
+  assert.equal(JSON.stringify(state).includes(token), false)
+  await run({ ...owner, action: 'terms', terms: 'one', revision: 0 })
+  const confirmed = await run({ id, token: s.token, action: 'agree', revision: 1 })
+  assert.ok(confirmed.agreed.includes('seller'))
+  const updated = await run({ ...owner, action: 'terms', terms: 'two', revision: 1 })
+  assert.deepEqual(updated.agreed, [])
+  await assert.rejects(run({ ...owner, action: 'agree', revision: 1 }))
+})

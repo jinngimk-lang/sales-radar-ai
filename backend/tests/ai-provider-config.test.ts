@@ -13,6 +13,13 @@ const healthSource = readFileSync(
 )
 
 describe('AI provider configuration', () => {
+  it('uses SkillRouter via chat completions without selecting the OpenAI Responses runtime',()=>{
+    const config=readAIProviderConfig({AI_PROVIDER:'skillrouter',SKILLROUTER_API_KEY:'fixture'})
+    assert.equal(config.apiKey,'fixture')
+    assert.equal(config.baseUrl,'https://www.skillrouter.net/api/v1')
+    assert.equal(config.model,'aragonclaude-flash')
+    assert.equal(new AIProviderFactory(config).resolve(AITaskType.PRODUCT_UNDERSTANDING).name,'skillrouter')
+  })
   it('reads dedicated Qwen credentials and defaults', () => {
     const config = readAIProviderConfig({
       AI_PROVIDER: 'qwen',
