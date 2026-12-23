@@ -58,6 +58,28 @@ async function invoke({ path, method = 'GET', body, query = {}, headers = {} }) 
   return response
 }
 
+test('trade readiness fails closed without a database and never returns credentials', async () => {
+  const db = process.env.TRADE_DATABASE_URL
+  const key = process.env.SKILLROUTER_API_KEY
+  try {
+    delete process.env.TRADE_DATABASE_URL
+    process.env.SKILLROUTER_API_KEY = 'server-only-fixture'
+    const health = await invoke({ path: 'trade/health' })
+    assert.equal(health.statusCode, 503)
+    assert.equal(health.headers.get('cache-control'), 'no-store')
+    assert.equal(health.jsonBody.storage, false)
+    assert.equal(health.jsonBody.planner.model, 'aragonclaude-flash')
+    assert.ok(!JSON.stringify(health.jsonBody).includes('server-only-fixture'))
+    assert.equal((await invoke({ path: 'trade/rooms' })).statusCode, 405)
+    assert.equal((await invoke({ path: 'trade/plan' })).statusCode, 405)
+  } finally {
+    if (db === undefined) delete process.env.TRADE_DATABASE_URL
+    else process.env.TRADE_DATABASE_URL = db
+    if (key === undefined) delete process.env.SKILLROUTER_API_KEY
+    else process.env.SKILLROUTER_API_KEY = key
+  }
+})
+
 test('serves a complete crawler-MCP search flow when BACKEND_ORIGIN is missing', async () => {
   delete process.env.BACKEND_ORIGIN
   process.env.CRAWLER_GATEWAY_URL = 'https://crawler.example'

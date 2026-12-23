@@ -64,6 +64,14 @@ export default async function handler(request, response) {
 
   if (proxyPath.startsWith('trade/')) {
     response.setHeader('Cache-Control', 'no-store')
+    if (request.method === 'GET' && proxyPath === 'trade/health') {
+      const [code, data] = await tradeApi(proxyPath)
+      return response.status(code).json(data)
+    }
+    if (request.headers['sec-fetch-site'] === 'cross-site')
+      return response.status(403).json({ error: '请在本站操作' })
+    if (Number(request.headers['content-length']) > 16384)
+      return response.status(413).json({ error: '请求过长' })
     if (request.method !== 'POST' || !request.headers['content-type']?.startsWith('application/json')) {
       return response.status(405).json({error:'POST JSON required'})
     }

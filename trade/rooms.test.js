@@ -2,6 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { roomService, memoryStore } from './rooms.js'
 
+test('a guest can check the actual invited seat and product without reading the room', async () => {
+  const run = roomService(memoryStore())
+  const { id, token } = await run({ action: 'create', role: 'seller', product: 'coffee', name: 'Test' })
+  const { invite } = await run({ action: 'invite', id, token, role: 'buyer' })
+  const preview = { action: 'preview', id, invite }
+  assert.deepEqual(await run(preview), { role: 'buyer', product: 'coffee' })
+  await assert.rejects(run({ ...preview, invite: 'invalid' }))
+  await run({ ...preview, action: 'join', name: 'Guest' })
+  await assert.rejects(run(preview))
+})
+
 test('a room admits each party explicitly once, protects private messages and records agreement to the latest terms', async () => {
   const run = roomService(memoryStore())
   const { id, token } = await run({

@@ -14,7 +14,7 @@ export function roomService(store) {
   return async ({ action, id, role, name, product, token, invite, text, terms, revision, clientId }) => {
     const creating = action === 'create'
     if (creating) id = randomUUID()
-    check(typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id))
+    check(typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id))
     return store(id, action, (room) => {
       const now = Date.now()
       let grant
@@ -33,15 +33,18 @@ export function roomService(store) {
           created: now,
         }
       } else check(room)
-      if (creating || action === 'join') {
+      if (creating || action === 'join' || action === 'preview') {
         if (!creating) {
+          check(typeof invite === 'string' && invite.length === 43)
           role = roles.find((key) => room.invites[key]?.hash === digest(invite))
           check(role && room.invites[role].until > now && !room.members.some((m) => m.role === role))
+          if (action === 'preview') return { room, result: { role, product: room.product } }
           delete room.invites[role]
         }
         grant = secret()
         room.members.push({ role, name: field(name, 40), hash: digest(grant) })
       } else {
+        check(typeof token === 'string' && token.length === 43)
         const me = room.members.find((m) => m.hash === digest(token))
         check(me)
         if (action === 'invite') {
@@ -106,7 +109,7 @@ export async function localStore(path) {
     try {
       const old = read.get(id)
       const { room, result } = update(old && JSON.parse(old.body))
-      if (action !== 'read') save.run(id, JSON.stringify(room))
+      if (!['read', 'preview'].includes(action)) save.run(id, JSON.stringify(room))
       db.exec('COMMIT')
       return result
     } catch (error) {
@@ -115,26 +118,43 @@ export async function localStore(path) {
     }
   }
 }
-export async function postgresStore(connectionString) {
+let poolPromise
+export function database(connectionString) {
+  poolPromise ??= createPool(connectionString).catch((error) => {
+    poolPromise = undefined
+    throw error
+  })
+  return poolPromise
+}
+async function createPool(connectionString) {
   const { default: pg } = await import('pg')
   const pool = new pg.Pool({
     connectionString,
     max: 3,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 9000,
     idleTimeoutMillis: 10000,
   })
+  pool.on('error', () => console.warn('Idle trade database connection interrupted'))
+  return pool
+}
+export async function postgresStore(connectionString) {
+  const pool = await database(connectionString)
   return async (id, action, update) => {
+    if (action === 'read' || action === 'preview') {
+      const old = await pool.query('SELECT body FROM trade_rooms WHERE id=$1', [id])
+      return update(old.rows[0]?.body).result
+    }
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
       const old = await client.query(
-        'SELECT body FROM trade_rooms WHERE id=$1' + (action === 'read' ? '' : ' FOR UPDATE'),
+        'SELECT body FROM trade_rooms WHERE id=$1 FOR UPDATE',
         [id],
       )
       const { room, result } = update(old.rows[0]?.body)
       if (action === 'create')
         await client.query('INSERT INTO trade_rooms(id,body) VALUES ($1,$2)', [id, room])
-      else if (action !== 'read')
+      else
         await client.query('UPDATE trade_rooms SET body=$2 WHERE id=$1', [id, room])
       await client.query('COMMIT')
       return result

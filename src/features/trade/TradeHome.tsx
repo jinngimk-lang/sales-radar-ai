@@ -164,7 +164,7 @@ export function TradeHome() {
   const [scope, setScope] = useState('')
   const [timely, onlyTimely] = useState(false)
   const [model, setModel] = useState('')
-  const [useModel, enable] = useState(true)
+  const [useModel, enable] = useState(false)
   const planned = useRef(new Map<string, Promise<Plan>>())
   const [planning, wait] = useState(false)
   useEffect(() => {
@@ -293,9 +293,13 @@ export function TradeHome() {
           planned.current.set(key, pending)
         }
         next = await planned.current.get(key)!
-      } catch {
+      } catch (error) {
         planned.current.delete(key)
-        if (!controller.signal.aborted) notify('智能规划不可用，已采用本地行业规则')
+        if (!controller.signal.aborted) notify(
+          error instanceof Error && error.message.includes('额度')
+            ? '今日智能规划额度已用完，已采用本地行业规则'
+            : '智能规划不可用，已采用本地行业规则',
+        )
       }
       if (controller.signal.aborted) return
       wait(false)
@@ -564,7 +568,7 @@ export function TradeHome() {
                       checked={useModel}
                       onChange={(e) => enable(e.target.checked)}
                     />
-                    {model}
+                    AI 扩展 · {model}
                   </label>
                 )}
               </div>

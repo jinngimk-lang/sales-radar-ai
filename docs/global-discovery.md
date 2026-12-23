@@ -30,10 +30,10 @@
 
 ## 模型、数据与部署
 
-本机启动器读取由当前 Windows 用户保护的凭据，密文位于本次交付的 work 目录，未进入仓库。换机器或单独复制项目需重新提供服务端环境变量 `SKILLROUTER_API_KEY`。Vercel 和 GitHub 未写入密钥。首页启动不产生模型调用。模型开关开启时，发起新产品或身份的匹配可能消耗额度，当前页面复用最近 20 组产品与身份的规划。关闭开关后重新发起查询即可使用规则。模型只接收产品和身份，公开检索会使用产品相关词，请避免输入机密。
+本机启动器读取由当前 Windows 用户保护的凭据，密文位于本次交付的 work 目录，未进入仓库。换机器或单独复制项目需重新提供服务端环境变量 `SKILLROUTER_API_KEY`。线上版本在 Vercel 的生产环境中使用敏感变量，前端和 GitHub 不保存密钥。首页启动不产生模型调用，AI 扩展默认关闭。生产服务每天按 UTC 限制全站最多 30 次，每个网络地址最多 6 次，按尝试计数。达到限额自动使用规则检索。模型开关开启时，发起新产品或身份的匹配可能消耗额度，当前页面复用最近 20 组产品与身份的规划。关闭开关后重新发起查询即可使用规则。模型只接收产品和身份，公开检索会使用产品相关词，请避免输入机密。
 
 [SkillRouter](https://www.skillrouter.net/) 使用 OpenAI 兼容的 `https://www.skillrouter.net/api/v1/chat/completions` 和 `aragonclaude-flash`。本地启动器直接运行新工作区，完整 Express 后端也支持 `AI_PROVIDER=skillrouter` 与独立的 `SKILLROUTER_API_KEY`。旧版 GPT 销售执行器使用独立的工具调用协议，不复用此密钥。需要完整后端的旧功能仍需单独的数据库与服务配置。
 
 本机洽谈使用 `.trade.local/rooms.db`。成员凭证和收藏保存在浏览器，清理站点数据会丢失入口。邀请链接单次有效，24 小时过期，重复生成同席邀请会撤销旧链接。身份由成员填写。确认代表室内反馈，不提供担保、签约、付款或 CRM 转化。
 
-跨网络部署需为服务器配置专用 PostgreSQL 连接 `TRADE_DATABASE_URL`，在独立数据库执行 `trade/rooms.sql` 并限制表权限。部署前建议为公开访问增加成员认证、模型调用配额、反滥用与数据留存策略，再核验网站图标授权和来源可用性。本次未创建托管数据库、公开发布或向第三方发送邀约。回退时还原本地功能提交，另行保留洽谈数据。
+[正式站点](https://sales-radar-ai.vercel.app/app/home) 使用 Vercel 托管网页和同源 Node 接口。洽谈室连接独立的 Neon PostgreSQL 数据库。建表脚本为 `trade/rooms.sql`，运行账号只需对两张业务表执行 SELECT、INSERT 和 UPDATE。服务端使用 `TRADE_DATABASE_URL`，请启用 TLS 证书验证。可通过 [运行状态](https://sales-radar-ai.vercel.app/api/trade/health) 检查数据库和模型配置，不触发生成。成员可在确认加入之前核对席位和产品。切换版本时保留共享数据。

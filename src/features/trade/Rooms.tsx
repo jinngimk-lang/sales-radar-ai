@@ -42,7 +42,17 @@ export function Rooms({
   const [item, setProduct] = useState(product)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [roomId, secret, requested] = invite.split('.')
+  const [roomId, secret] = invite.split('.')
+  const [preview, setPreview] = useState<{ role: Role; product: string }>()
+  useEffect(() => {
+    if (!invite) return
+    let valid = true
+    setPreview(undefined)
+    api<{ role: Role; product: string }>('rooms', { action: 'preview', id: roomId, invite: secret })
+      .then((data) => { if (valid) setPreview(data) })
+      .catch((error) => { if (valid) setErr(problem(error)) })
+    return () => { valid = false }
+  }, [invite, roomId, secret])
   if (active)
     return (
       <Thread
@@ -98,7 +108,10 @@ export function Rooms({
           }}
         >
           <h3>
-            {invite ? '受邀加入 · ' + (roles[requested as Role] || '请核对身份') : '创建邀请制洽谈室'}
+            {invite
+              ? preview ? '受邀加入 · ' + roles[preview.role] + ' · ' + preview.product
+                : err ? '邀请暂不可用' : '正在核实邀请…'
+              : '创建邀请制洽谈室'}
           </h3>
           <p className="muted">
             加入后，室内成员可见你的称呼、消息与交易要点。请先核验对方身份，勿分享敏感资料。
@@ -139,7 +152,7 @@ export function Rooms({
           </label>
           {err && <p role="alert">{err}</p>}
           <div className="tr-row">
-            <button disabled={busy || !name.trim() || (!invite && !item.trim())} className="tr-btn blue">
+            <button disabled={busy || !name.trim() || (invite ? !preview : !item.trim())} className="tr-btn blue">
               {invite ? '确认加入' : '创建洽谈室'}
             </button>
             <button type="button" className="tr-btn" onClick={() => (invite ? leave() : show(false))}>
