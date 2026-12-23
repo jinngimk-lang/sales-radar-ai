@@ -14,6 +14,7 @@ interface State extends Access {
   revision: number
   editor?: Role
   agreed: Role[]
+  pending: Role[]
 }
 const keys = Object.keys(roles) as Role[]
 function problem(err: unknown) {
@@ -49,9 +50,15 @@ export function Rooms({
     let valid = true
     setPreview(undefined)
     api<{ role: Role; product: string }>('rooms', { action: 'preview', id: roomId, invite: secret })
-      .then((data) => { if (valid) setPreview(data) })
-      .catch((error) => { if (valid) setErr(problem(error)) })
-    return () => { valid = false }
+      .then((data) => {
+        if (valid) setPreview(data)
+      })
+      .catch((error) => {
+        if (valid) setErr(problem(error))
+      })
+    return () => {
+      valid = false
+    }
   }, [invite, roomId, secret])
   if (active)
     return (
@@ -109,8 +116,11 @@ export function Rooms({
         >
           <h3>
             {invite
-              ? preview ? '受邀加入 · ' + roles[preview.role] + ' · ' + preview.product
-                : err ? '邀请暂不可用' : '正在核实邀请…'
+              ? preview
+                ? '受邀加入 · ' + roles[preview.role] + ' · ' + preview.product
+                : err
+                  ? '邀请暂不可用'
+                  : '正在核实邀请…'
               : '创建邀请制洽谈室'}
           </h3>
           <p className="muted">
@@ -152,7 +162,10 @@ export function Rooms({
           </label>
           {err && <p role="alert">{err}</p>}
           <div className="tr-row">
-            <button disabled={busy || !name.trim() || (invite ? !preview : !item.trim())} className="tr-btn blue">
+            <button
+              disabled={busy || !name.trim() || (invite ? !preview : !item.trim())}
+              className="tr-btn blue"
+            >
               {invite ? '确认加入' : '创建洽谈室'}
             </button>
             <button type="button" className="tr-btn" onClick={() => (invite ? leave() : show(false))}>
@@ -219,7 +232,13 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
         setLink(
           location.origin + '/app/home#invite=' + access.id + '.' + response.invite + '.' + fields.role,
         )
-      } else setRoom(response)
+        setRoom((old) =>
+          old ? { ...old, pending: [...new Set([...old.pending, fields.role as Role])] } : old,
+        )
+      } else {
+        if (action === 'revoke' && linkRole === fields.role) setLink('')
+        setRoom(response)
+      }
       setErr('')
       return true
     } catch (e) {
@@ -291,7 +310,21 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                   )
                 })}
               </div>
-              {link && linkRole && !room.members.some((m) => m.role === linkRole) && (
+              {room.role === room.owner && room.pending.length > 0 && (
+                <div className="tr-row pending">
+                  {room.pending.map((k) => (
+                    <button
+                      key={k}
+                      className="text-link"
+                      disabled={busy}
+                      onClick={() => run('revoke', { role: k })}
+                    >
+                      撤销{roles[k]}邀请
+                    </button>
+                  ))}
+                </div>
+              )}
+              {link && linkRole && room.pending.includes(linkRole) && (
                 <div className="invite">
                   <p>
                     {roles[linkRole]}专属链接 · 单次有效，24
@@ -354,6 +387,27 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
               </p>
               {writing ? (
                 <>
+                  {!writing.terms && (
+                    <button
+                      className="text-link"
+                      onClick={() =>
+                        setWriting({
+                          ...writing,
+                          terms: [
+                            '产品与规格 · ' + room.product,
+                            '数量与起订量 · ',
+                            '样品和验收标准 · ',
+                            '币种、单价和含税范围 · ',
+                            '交货地、方式与交期 · ',
+                            '引荐职责、费用及触发条件 · ',
+                            '下一步、负责人和时间 · ',
+                          ].join('\n'),
+                        })
+                      }
+                    >
+                      插入询报价清单
+                    </button>
+                  )}
                   <textarea
                     rows={8}
                     aria-label="交易要点"
@@ -403,6 +457,17 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                         <Check />
                         确认本版
                       </button>
+                    )}
+                    {room.terms && (
+                      <CopyButton
+                        label="复制本版"
+                        value={[
+                          room.product + ' · 第 ' + room.revision + ' 版',
+                          room.terms,
+                          '室内已确认 · ' + (room.agreed.map((k) => roles[k]).join('、') || '暂无'),
+                          '仅为沟通记录，订单及签约需另行办理。',
+                        ].join('\n')}
+                      />
                     )}
                   </div>
                 </>

@@ -6,7 +6,7 @@ import {
 } from '../api/crawler-gateway-client.js'
 import { relevant } from './relevance.js'
 const day = () => new Date().toISOString().slice(0, 10)
-const locales = {
+export const locales = {
   AUT: '奥地利',
   BEL: '比利时',
   BGR: '保加利亚',
@@ -64,7 +64,15 @@ export function noticeAccounts(records, role) {
     const summary = values(n['notice-title'])[0]
     if (!/^\d{1,9}-\d{4}$/.test(number) || !summary) continue
     const url = 'https://ted.europa.eu/en/notice/-/detail/' + number
-    const deadline = n['deadline-receipt-tender-date-lot']?.map((d) => d.slice(0, 10)).sort()[0]
+    const awarded =
+      /^(can-|veat|can$|modif|result)/i.test(n['notice-type'] || '') ||
+      values(n['winner-name']).length > 0
+    const deadline = awarded
+      ? undefined
+      : n['deadline-receipt-tender-date-lot']
+          ?.filter((d) => /^\d{4}-\d\d-\d\d/.test(d))
+          .map((d) => d.slice(0, 10))
+          .sort()[0]
     for (const k of ['buyer', 'winner']) {
       if ((k === 'winner' && role === 'seller') || (k === 'buyer' && role === 'buyer')) continue
       const names = values(n[k + '-name'])
@@ -78,7 +86,8 @@ export function noticeAccounts(records, role) {
           name,
           url,
           summary: summary.slice(0, 540),
-          sector: k === 'buyer' ? '公告采购方' : '历史中标方',
+          sector: k === 'buyer' ? (awarded ? '历史采购机构' : '公告采购方') : '历史中标方',
+          stage: awarded ? 'history' : 'notice',
           provider: 'TED',
           side: k === 'buyer' ? 'buyer' : 'supplier',
           country: countries.length === 1 ? locales[countries[0]] || countries[0] : '',
@@ -155,11 +164,28 @@ async function attachProfiles(items) {
     account.note += ' 社交账号取自公告列出的网站，使用前请核实归属。'
   }
 }
-export function webAccounts(hits, term) {
+const domains = {
+  LinkedIn: 'linkedin.com',
+  Facebook: 'facebook.com',
+  TikTok: 'tiktok.com',
+  Instagram: 'instagram.com',
+  X: 'x.com',
+  YouTube: 'youtube.com',
+  Reddit: 'reddit.com',
+  Alibaba: 'alibaba.com',
+  Thomasnet: 'thomasnet.com',
+  Europages: 'europages.com',
+  小红书: 'xiaohongshu.com',
+}
+export function webAccounts(hits, term, platform = 'Website') {
   return hits.flatMap((hit) => {
     const u = safe(hit.url)
     const text = [hit.title, hit.summary].join(' ').toLowerCase()
     if (!u || !relevant(text, term)) return []
+    if (platform !== 'Website') {
+      const host = domains[platform]
+      if (!host || (u.hostname !== host && !u.hostname.endsWith('.' + host))) return []
+    }
     if (
       /(?:^|\.)(?:iciba.com|youdao.com|dictionary.com|zhidao.baidu.com|baike.baidu.com|dictionary.cambridge.org|bing.com|duckduckgo.com)$/i.test(
         u.hostname,
@@ -175,7 +201,10 @@ export function webAccounts(hits, term) {
       {
         name: hit.title.slice(0, 135),
         url: u.href,
-        summary: (hit.summary || hit.title).slice(0, 380),
+        summary: (hit.summary || hit.title)
+          .replace(/&nbsp;|&#160;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .slice(0, 380),
         profiles: profile ? [{ label: site[0], url: u.href }] : [],
         side: 'unknown',
         sector: profile ? '公开账号' : '网页线索',
@@ -191,7 +220,7 @@ export function webAccounts(hits, term) {
 // The official notice register is independent of the web search gateway. No bidding action.
 export async function registry(term, role, fetcher = fetch) {
   const title = term.replace(/[^\p{L}\p{N} -]/gu, ' ').trim()
-  if (!title) return []
+  if (!title) return { items: [], partial: false }
   const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10).replaceAll('-', '')
   const byProduct = /^bearings?$/i.test(title) ? 'PC = 4444*' : 'notice-title ~ "' + title + '"'
   const query = byProduct + ' AND PD >= ' + since + (role === 'buyer' ? ' AND winner-name = *' : '')
@@ -255,5 +284,5 @@ export async function web(term, query, platform) {
     maxResults: 10,
   })
   if (!configured) throw new Error('no gateway')
-  return webAccounts(results, term)
+  return webAccounts(results, term, platform || 'Website')
 }

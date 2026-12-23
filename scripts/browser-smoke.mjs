@@ -129,6 +129,20 @@ async function main() {
     await waitForBodyIncludes(page,'Caravela Coffee')
     await page.setViewport({width:390, height:844})
     if (await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw new Error('mobile overflow')
+    await page.click('.roles button:nth-child(3)')
+    await page.click('.result-title .tr-btn.blue')
+    await page.waitForSelector('.match-side select')
+    const names = await page.$$eval('.match-side select', fields =>
+      fields.map(field=>field.selectedOptions[0].innerText.split(' · ')[0]))
+    if (names.length !== 2 || names[0] === names[1]) throw new Error('buyer and supplier must be distinct')
+    if ((await page.$eval('.trade-modal textarea', el=>el.value)).includes(names[1]))
+      throw new Error('private introduction draft exposed the other participant')
+    await page.keyboard.press('Escape')
+    await page.click('.result-title .tr-btn:not(.blue):not(.soft)')
+    await page.waitForSelector('.channel-row a[href^="https://"]')
+    await page.click('.channel-row .text-link')
+    await waitForBodyIncludes(page,'首次联系草稿')
+    await page.keyboard.press('Escape')
     await page.setViewport({width:1440, height:1000})
 
     await page.goto(`${BASE_URL}/app/targets`, { waitUntil: 'networkidle0' })
@@ -208,6 +222,7 @@ async function main() {
           ok: true,
           checks: [
             'trade home, source details, role change and mobile width',
+            'distinct broker candidates, private outreach and public account provenance',
             'workspace navigation excludes Revenue',
             'saved target persists across reload',
             'clicked target -> Market Radar with targetId',

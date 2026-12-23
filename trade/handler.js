@@ -1,5 +1,6 @@
 import { registry, web } from './evidence.js'
 import { bank } from './bank.js'
+import { federal } from './federal.js'
 import { planRoutes, plannerCapability } from './planner.js'
 import { TradeError, roomService, localStore, postgresStore, database } from './rooms.js'
 import { createHmac } from 'node:crypto'
@@ -17,7 +18,9 @@ function limit(ip, action) {
 // One atomic update for both limits across all production instances.
 export async function reservePlan(pool, ip, secret) {
   const day = new Date().toISOString().slice(0, 10)
-  const client = createHmac('sha256', secret).update(day + '/' + ip).digest('hex')
+  const client = createHmac('sha256', secret)
+    .update(day + '/' + ip)
+    .digest('hex')
   const result = await pool.query(
     `INSERT INTO trade_usage(day, total, clients) VALUES ($1, 1, jsonb_build_object($2::text, 1))
      ON CONFLICT (day) DO UPDATE SET total = trade_usage.total + 1,
@@ -40,10 +43,17 @@ export async function tradeApi(path, body, ip = 'local', localFile) {
         await pool.query('SELECT body, total FROM trade_rooms, trade_usage LIMIT 0')
         storage = true
       }
-    } catch { /* The public probe must never include a driver error. */ }
-    return [storage ? 200 : 503, {
-      storage, planner: plannerCapability(), revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
-    }]
+    } catch {
+      /* The public probe must never include a driver error. */
+    }
+    return [
+      storage ? 200 : 503,
+      {
+        storage,
+        planner: plannerCapability(),
+        revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
+      },
+    ]
   }
   if (path === 'trade/rooms') {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: '请检查请求' }]
@@ -82,6 +92,7 @@ export async function tradeApi(path, body, ip = 'local', localFile) {
     }
     if (path === 'trade/ted') return [200, await registry(term, role)]
     if (path === 'trade/bank') return [200, { items: await bank(term, role) }]
+    if (path === 'trade/federal') return [200, { items: await federal(term, role) }]
     if (
       path === 'trade/web' &&
       typeof query === 'string' &&

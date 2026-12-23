@@ -539,6 +539,52 @@
 .trade .selectors .tr-select svg {
   right: 10px;
 }
+.trade .result-title,
+.trade .result-title > .tr-row {
+  flex-wrap: wrap;
+}
+.trade .tr-guide.channel-tabs {
+  padding: 0;
+  border: 0;
+  margin: 13px 0;
+}
+.trade .channel-tabs .tr-row:last-of-type {
+  margin-top: 0;
+}
+.trade .pending {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.trade .channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trade .channel-row > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.trade .channel-row a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.trade .match-side select {
+  width: 100%;
+  border: 1px solid #cedaee;
+  border-radius: 9px;
+  padding: 10px;
+  font-weight: 500;
+  background: #f6f9ff;
+  margin-top: 6px;
+}
+.trade .match-side p {
+  overflow-wrap: anywhere;
+}
 .trade .results {
   display: grid;
   gap: 18px;
@@ -1231,6 +1277,24 @@ body:has(.trade-modal[open]) {
   }
   .trade .result-title .tr-row {
     gap: 7px !important;
+  }
+  .trade .result-title .tr-row:has(.tr-btn:nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+  .trade .result-title .tr-row:has(.tr-btn:nth-child(4)) button {
+    justify-content: center;
+  }
+  .trade .tr-guide > .tr-row:first-child:has(.fine) {
+    display: block;
+    line-height: 1.7;
+  }
+  .trade .tr-guide > .tr-row:first-child > svg {
+    display: none;
+  }
+  .trade .tr-guide .fine {
+    display: block;
   }
   .trade .result-title .tr-btn {
     padding: 7px 9px;

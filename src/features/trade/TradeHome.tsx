@@ -44,6 +44,8 @@ import {
 import { Globe } from './Globe'
 import { AccountCard, Detail, Dialog, identity, read, write, api } from './components'
 import { Rooms } from './Rooms'
+import { PublicAccounts, Introduce } from './TradeDialogs'
+import { accountsFor, isTimely as upcoming } from './connections'
 import { createCommercialTarget, listCommercialTargets } from '../../services/commercial-targets'
 import './trade.css'
 
@@ -80,8 +82,8 @@ const tabs = [
 ] as const
 type Page = (typeof tabs)[number][0]
 type Option = { key: string; items: Account[]; status: string }
-const upcoming = (a: Account) => !!a.deadline && a.deadline >= new Date().toISOString().slice(0, 10)
-const priority = (a: Account) => (upcoming(a) ? 3 : a.side === 'unknown' ? 0 : a.deadline ? 1 : 2)
+const priority = (a: Account) =>
+  upcoming(a) ? 3 : a.side === 'unknown' ? 0 : a.deadline || a.stage === 'history' ? 1 : 2
 function Select({
   items,
   value,
@@ -134,7 +136,7 @@ const inRegion: Record<string, string[]> = {
   ),
 }
 const profileLabels = (a: Account) => [
-  a.provider === '企业官网' ? '官网' : a.published ? a.provider : '网页',
+  a.provider === '企业官网' ? '官网' : a.published || a.startDate ? a.provider : '网页',
   ...a.profiles.map((t) => t.label),
 ]
 export function TradeHome() {
@@ -230,7 +232,11 @@ export function TradeHome() {
     )
     const remote = sources
       .flatMap((s) => s.items)
-      .sort((a, b) => priority(b) - priority(a) || (b.published || '').localeCompare(a.published || ''))
+      .sort(
+        (a, b) =>
+          priority(b) - priority(a) ||
+          (b.published || b.startDate || '').localeCompare(a.published || a.startDate || ''),
+      )
     const items = [...local, ...remote]
     return items
       .filter((a) => {
@@ -295,18 +301,22 @@ export function TradeHome() {
         next = await planned.current.get(key)!
       } catch (error) {
         planned.current.delete(key)
-        if (!controller.signal.aborted) notify(
-          error instanceof Error && error.message.includes('额度')
-            ? '今日智能规划额度已用完，已采用本地行业规则'
-            : '智能规划不可用，已采用本地行业规则',
-        )
+        if (!controller.signal.aborted)
+          notify(
+            error instanceof Error && error.message.includes('额度')
+              ? '今日智能规划额度已用完，已采用本地行业规则'
+              : '智能规划不可用，已采用本地行业规则',
+          )
       }
       if (controller.signal.aborted) return
       wait(false)
     }
-    const term = opts.phrase?.trim() || next.term
+    const custom = opts.phrase?.trim()
+    const edited = !!custom && custom !== next.term
+    if (edited) next = plan(custom, role)
+    const term = next.term
     const focus = opts.network || ''
-    const path = opts.route
+    const path = edited ? undefined : opts.route
     const areas = regionNames[searchRegion] || ''
     const commercial = searchPhrase({ ...next, term }, path)
     const searches: { key: string; url: string; query: string; platform: string }[] = []
@@ -314,6 +324,8 @@ export function TradeHome() {
       if (!searchRegion || searchRegion === '欧洲')
         searches.push({ key: 'TED', url: 'ted', query: term, platform: '' })
       searches.push({ key: '世界银行', url: 'bank', query: term, platform: '' })
+      if (!searchRegion || searchRegion === '北美' || role !== 'seller')
+        searches.push({ key: '美国合同', url: 'federal', query: term, platform: '' })
     }
     searches.push({
       key: focus || '公开网页',
@@ -397,6 +409,8 @@ export function TradeHome() {
   )
   const sectors = unique(list.map(({ a }) => a.sector))
   const matches = filtered.filter(({ a }) => !sector || a.sector === sector)
+  const items = list.map((x) => x.a)
+  const profiles = accountsFor(items)
   const reset = () => {
     setNetwork(selectedPlatform)
     setKeyword(p.term)
@@ -618,6 +632,18 @@ export function TradeHome() {
                       存为目标
                     </button>
                   )}
+                  {!!profiles.length && (
+                    <button className="tr-btn" onClick={() => show('profiles')}>
+                      <UsersRound />
+                      公开账号 {profiles.length}
+                    </button>
+                  )}
+                  {p.role === 'broker' && (
+                    <button className="tr-btn blue" onClick={() => show('introduce')}>
+                      <Workflow />
+                      供需配对
+                    </button>
+                  )}
                   <button className="tr-btn soft" onClick={reset}>
                     <Network />
                     行业路径 <span>{p.routes.length}</span>
@@ -666,7 +692,10 @@ export function TradeHome() {
                 {loading ? <LoaderCircle className="spinning" /> : <Globe2 />}
                 {sources.map((x) => (
                   <span key={x.key}>
-                    {x.key} · {x.status}
+                    {x.key} ·{' '}
+                    {x.status === '无匹配' && profiles.some((a) => a.label === x.key)
+                      ? '索引未新增'
+                      : x.status}
                   </span>
                 ))}
                 <button
@@ -784,8 +813,15 @@ export function TradeHome() {
                   <h3>正在查找相关的公开记录…</h3>
                 ) : (
                   <>
-                    <h3>没有找到可核对的公开记录</h3>
+                    <h3>
+                      {sources.length > 0 && sources.every((x) => x.status === '暂不可用')
+                        ? '本轮来源暂不可用，请稍后再试'
+                        : '没有找到可核对的公开记录'}
+                    </h3>
                     <p>可以尝试产品英文名、上下游用途或指定平台。没有证据的企业不会列出。</p>
+                    {model && !useModel && (
+                      <p>也可在搜索框下开启 AI 扩展，重新匹配行业和英文关键词。可能消耗模型额度。</p>
+                    )}
                     <button className="tr-btn" onClick={reset}>
                       <Workflow />
                       探索行业路径
@@ -803,6 +839,29 @@ export function TradeHome() {
           </>
         )}
       </main>
+      {dialog === 'profiles' && (
+        <PublicAccounts
+          profiles={profiles}
+          close={close}
+          open={(a) => {
+            close()
+            select({ a, p })
+          }}
+        />
+      )}
+      {dialog === 'introduce' && (
+        <Introduce
+          items={items}
+          p={p}
+          close={close}
+          create={() => {
+            close()
+            create(p)
+            setPage('rooms')
+            window.scrollTo(0, 0)
+          }}
+        />
+      )}
       {dialog === 'routes' && (
         <Dialog title={p.product + ' · 行业路径'} close={close}>
           <p className="muted">以下是待验证的应用方向。先核实{p.check}，再选择方向细查。</p>
@@ -866,7 +925,7 @@ export function TradeHome() {
               {regionNames[region]} {network ? 'site:' + platforms[network] : ''}
             </p>
             <p className="fine">
-              平台范围限定为公开索引。选择具体方向或平台时只检索关联网页和已收录企业。综合查询另查公告。
+              更换产品关键词后按新产品重新规划。指定行业或平台时检索公开网页和已收录企业，综合查询另查公告和历史合同。
             </p>
           </section>
         </Dialog>
@@ -923,6 +982,12 @@ export function TradeHome() {
             <h4>世界银行项目</h4>
             <p>
               从公开采购公告中核对标的描述、联系机构和已列名的中标方。机构所在国可能与项目执行地不同。
+            </p>
+          </section>
+          <section>
+            <h4>美国联邦合同 · USAspending</h4>
+            <p>
+              在近三年的合同样本中复核产品描述，区分授予机构和承接方。日期对应合同起始日，地区按各方分别显示，无法据此判断正在采购。
             </p>
           </section>
           <section>

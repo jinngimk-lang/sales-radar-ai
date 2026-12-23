@@ -6,7 +6,14 @@ export function relevant(text, term) {
   const query = words(term)
   if (
     /^bearings?$/i.test(term) &&
-    /\b(?:load|weight|interest)[- ]bearing\b|bearing structure/i.test(text)
+    /\b(?:load|weight|interest)[- ]bearing\b|bearing (?:structure|protector|puller|extractor|housing|grease|seal)s?\b/i.test(
+      text,
+    )
+  )
+    return false
+  if (
+    /^water pumps?$/i.test(term) &&
+    (!/\bwater(?:[\s-]+[a-z]+){0,2}[\s-]+pumps?\b/i.test(text) || /pump pliers?/i.test(text))
   )
     return false
   return (

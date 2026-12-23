@@ -1,4 +1,5 @@
 import { directory } from './directory'
+import { pathsFor } from './connections'
 
 export const roles = { seller: '卖家', buyer: '买家', broker: '中间商' }
 export type Role = keyof typeof roles
@@ -15,6 +16,8 @@ export interface Account {
   provider: string
   side: Side
   published?: string
+  startDate?: string
+  stage?: 'history' | 'notice'
   deadline?: string
   note?: string
 }
@@ -155,6 +158,8 @@ const components: Record<string, Record<string, [string, string]>> = {
   },
 }
 export function related(p: Plan) {
+  const domain = pathsFor(p.catalogTerm, p.role)
+  if (domain) return domain.related
   if (p.family === 'solar') return ['光伏逆变器', '储能系统', '光伏支架']
   if (p.family === 'robot') return ['机器人夹爪', '传送带', '码垛设备']
   if (p.family === 'coffee') return ['咖啡烘焙机', '咖啡包装袋', '咖啡萃取液']
@@ -165,6 +170,16 @@ export function related(p: Plan) {
 export function plan(input: string, role: Role) {
   const product = input.trim()
   const component = [
+    [/密封件/, 'seals'],
+    [/过滤器/, 'filters'],
+    [/脚轮/, 'casters'],
+    [/办公桌/, 'office desks'],
+    [/水泵钳|water pump pliers/i, 'water pump pliers'],
+    [/轴承座|bearing housing/i, 'bearing housings'],
+    [/轴承保护器|bearing protector/i, 'bearing protectors'],
+    [/^bearings?$/i, 'bearings'],
+    [/^water pumps?$/i, 'water pumps'],
+    [/^office chairs?$/i, 'office chairs'],
     [/逆变器|inverters?/i, 'inverters'],
     [/储能系统|energy storage/i, 'energy storage'],
     [/夹爪|robot grippers?/i, 'robot grippers'],
@@ -184,8 +199,9 @@ export function plan(input: string, role: Role) {
       (' ' + product.toLowerCase() + ' ').includes(' ' + t.en.toLowerCase() + ' '),
   )
   const term = specific || vertical?.term || match?.en || product
-  const routes: RouteIdea[] = vertical
-    ? vertical.paths.map((row) => {
+  const domain = vertical || pathsFor(term, role)
+  const routes: RouteIdea[] = domain
+    ? domain.paths.map((row) => {
         const [label, terms, why] = row.split('|')
         return { label, terms, why }
       })
@@ -206,7 +222,7 @@ export function plan(input: string, role: Role) {
     routes,
     family: vertical?.id,
     catalogTerm: term,
-    check: vertical?.check || match?.check || '具体用途、规格、数量、交期与目的地',
+    check: domain?.check || match?.check || '具体用途、规格、数量、交期与目的地',
     version: 'trade-1',
     model: '',
   }
@@ -217,11 +233,16 @@ export function extendPlan(
   model: string,
 ): Plan {
   const labels = new Set(suggested.routes.map((x) => x.label))
-  const extra = base.family ? base.routes.filter((x) => !labels.has(x.label)) : []
+  const extra =
+    base.family || pathsFor(base.catalogTerm, base.role)
+      ? base.routes.filter((x) => !labels.has(x.label))
+      : []
   return {
     ...base,
     term:
-      base.family || Object.prototype.hasOwnProperty.call(components, base.catalogTerm)
+      base.family ||
+      pathsFor(base.catalogTerm, base.role) ||
+      Object.prototype.hasOwnProperty.call(components, base.catalogTerm)
         ? base.term
         : suggested.term,
     routes: [...suggested.routes, ...extra],

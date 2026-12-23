@@ -1,6 +1,34 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { plan, shortlist, extendPlan, searchPhrase } from './planner'
+import { accountsFor, counterparties, pathsFor, isTimely } from './connections'
+
+test('a broker sees distinct participants and can verify the origin of each social account', () => {
+  const p = plan('咖啡生豆', 'broker')
+  const items = shortlist(p)
+  const agency = items.find((a) => a.side === 'buyer')!
+  const middle = items.find((a) => a.side === 'both')!
+  const other = items.find((a) => a.side === 'supplier')!
+  assert.deepEqual(counterparties([middle, agency, other, { ...other, side: 'unknown' }], middle), [
+    other,
+  ])
+  assert.deepEqual(counterparties([middle, agency, other], agency), [other, middle])
+  const accounts = accountsFor([
+    agency,
+    agency,
+    { ...other, profiles: [{ label: '公告网站', url: other.url }] },
+  ])
+  assert.equal(accounts.length, agency.profiles.length)
+  assert.ok(accounts.every((item) => item.owner === agency))
+  assert.equal(isTimely({ ...agency, stage: 'history', deadline: '2099-10-01' }), false)
+})
+
+test('paths change with product, respect role, and stay separate from published names', () => {
+  assert.ok(pathsFor('bearings', 'seller')?.paths.some((x) => x.includes('风电')))
+  assert.ok(plan('水泵', 'seller').routes.some((x) => x.label.includes('灌溉')))
+  assert.ok(plan('办公椅', 'buyer').routes[0].label === '源头供货')
+  assert.ok(!shortlist(plan('水泵', 'buyer')).length)
+})
 test('related equipment requires its own evidence, not the entire neighbouring catalog', () => {
   const matches = shortlist(plan('光伏逆变器', 'buyer'))
   assert.ok(matches.some((x) => x.name === 'Memodo' && x.summary.includes('逆变器')))

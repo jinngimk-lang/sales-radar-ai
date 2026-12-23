@@ -13,6 +13,19 @@ test('a guest can check the actual invited seat and product without reading the 
   await assert.rejects(run(preview))
 })
 
+test('only an owner can revoke a pending seat and the other invite remains valid', async () => {
+  const run = roomService(memoryStore())
+  const { id, token } = await run({ action: 'create', role: 'broker', name: 'M', product: 'pump' })
+  const { invite: b } = await run({ id, token, role: 'buyer', action: 'invite' })
+  const { invite: s } = await run({ id, token, role: 'seller', action: 'invite' })
+  const seller = await run({ id, action: 'join', invite: s, name: 'S' })
+  await assert.rejects(run({ id, token: seller.token, action: 'revoke', role: 'buyer' }))
+  const state = await run({ id, token, action: 'revoke', role: 'buyer' })
+  assert.deepEqual(state.pending, [])
+  await assert.rejects(run({ id, action: 'join', invite: b, name: 'B' }))
+  assert.ok((await run({ id, token: seller.token, action: 'read' })).role === 'seller')
+})
+
 test('a room admits each party explicitly once, protects private messages and records agreement to the latest terms', async () => {
   const run = roomService(memoryStore())
   const { id, token } = await run({

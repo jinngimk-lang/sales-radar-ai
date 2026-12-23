@@ -282,6 +282,8 @@ Current delivery branch: `agent/runtime-truth-workspace-smoke-20260901`, tracked
 
 ### 2026-12-23 — Product discovery and three-party negotiation
 
+An account index keeps profile links with their original source. USAspending contract awards add historical agency and recipient records. The broker view pairs distinct candidates for one product, excludes unclassified pages and keeps introductions private until the user chooses to share them. Changing the product starts a separate evidence search.
+
 The first screen accepts a product and carries seller, buyer or intermediary intent. A bounded local vocabulary works without AI. Explicitly configured SkillRouter chat completions can contribute application hypotheses, English keywords and checks. Only public source adapters supply accounts. First-party page observations, queries through the existing crawler, EU TED notices and World Bank project notices are separate lanes. TED and World Bank do not replace generic web discovery. Unknown web roles stay unverified. Original pages and procurement roles stay visible with each candidate. No new route writes CRM facts, external messages or purchase intent.
 
 Dedicated room membership grants admit at most one member per role. A room can record internal messages and revision-specific acknowledgements. Its messages are independent of external outreach receipts, legal signatures and orders. Local preview uses Node SQLite. The owner approved direct production deployment. Vercel serves the UI and Node API together, with a dedicated PostgreSQL connection for rooms and atomic daily model quotas. Model expansion is opt-in. See docs/global-discovery.md for scope and rollback.

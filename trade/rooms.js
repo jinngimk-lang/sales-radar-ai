@@ -55,6 +55,10 @@ export function roomService(store) {
           room.invites[role] = { hash: digest(grant), until: now + 86400000 }
           return { room, result: { invite: grant } }
         }
+        if (action === 'revoke') {
+          check(me.role === room.owner && roles.includes(role) && room.invites[role])
+          delete room.invites[role]
+        }
         role = me.role
         if (action === 'say') {
           const nonce = field(clientId, 80)
@@ -73,7 +77,7 @@ export function roomService(store) {
             check(room.terms)
             if (!room.agreed.includes(role)) room.agreed.push(role)
           }
-        } else check(action === 'read')
+        } else check(action === 'read' || action === 'revoke')
       }
       const { invites, members, ...shared } = room
       return {
@@ -81,6 +85,7 @@ export function roomService(store) {
         result: {
           ...shared,
           members: members.map(({ role, name }) => ({ role, name })),
+          pending: role === room.owner ? roles.filter((k) => invites[k]?.until > now) : [],
           role,
           token: grant,
         },
@@ -147,15 +152,11 @@ export async function postgresStore(connectionString) {
     const client = await pool.connect()
     try {
       await client.query('BEGIN')
-      const old = await client.query(
-        'SELECT body FROM trade_rooms WHERE id=$1 FOR UPDATE',
-        [id],
-      )
+      const old = await client.query('SELECT body FROM trade_rooms WHERE id=$1 FOR UPDATE', [id])
       const { room, result } = update(old.rows[0]?.body)
       if (action === 'create')
         await client.query('INSERT INTO trade_rooms(id,body) VALUES ($1,$2)', [id, room])
-      else
-        await client.query('UPDATE trade_rooms SET body=$2 WHERE id=$1', [id, room])
+      else await client.query('UPDATE trade_rooms SET body=$2 WHERE id=$1', [id, room])
       await client.query('COMMIT')
       return result
     } catch (error) {

@@ -2,14 +2,16 @@
 
 Last updated: 2026-12-23
 
-## 2026-12-23 local delivery
+## 2026-12-23 production delivery
+
+- ADOPTED [USAspending API v2, spending by award](https://github.com/fedspendingtransparency/usaspending-api/blob/master/usaspending_api/api_contracts/contracts/v2/search/spending_by_award.md). Read-only POST search, sampled 2026-12-23 for office chairs, pumps, solar panels and industrial robots. Contract types A–D only. Link back to award records. No external source code or SDK included. Record descriptions and recipient countries are incomplete. A matching past contract is historical evidence only. Remove the federal adapter from the search list to disable.
 
 - [TED Search API v3](https://docs.ted.europa.eu/api/latest/search.html) and [World Bank Procurement Notices](https://datacatalog.worldbank.org/search/dataset/0037795/world-bank-procurement-notices) are public source adapters under trade/. Observed successful title and product queries on 2026-12-23. Retain attribution and link to the source. Do not redistribute complete notices or personal contact fields. TED sampling, incomplete pages, ambiguity and language gaps limit recall. [CPV classification](https://docs.ted.europa.eu/eforms/latest/reference/code-lists/cpv.html) filters load-bearing construction false positives. No SDK dependency or provider credentials.
 - [Natural Earth land 110m](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/) v4.0.0, public domain, from [Natural Earth Vector](https://github.com/nvkelso/natural-earth-vector). The rounded outer rings in public/earth.json support a local canvas globe. Decorative arcs do not represent observed trade. The company site icons in public/marks retain the rights of their respective owners. Original icon and page URLs are recorded in src/features/trade/directory.ts. Review use of brand assets ahead of public distribution.
 - [Node SQLite](https://nodejs.org/api/sqlite.html) verified with Node 24.18.0 for local preview. [node-postgres](https://github.com/brianc/node-postgres) 8.16.0, MIT, pinned to the existing backend version at the serverless root. Verified concurrent writes on an isolated PostgreSQL 18 cluster. Both implement transactional room updates. The in-memory store is test-only.
 - [SkillRouter](https://www.skillrouter.net/) OpenAI-compatible chat completions API v1, user-selected hosted service. Authenticated model listing and one complete structured response under aragonclaude-flash observed. No SDK copied. Model output is limited to vocabulary and hypotheses. Disable by removing its server configuration. No browser keys, write tools or implicit fallback to a different paid model.
 - Lookalike discovery in [Clay](https://university.clay.com/lessons/find-local-businesses-and-lookalikes), [Thomasnet filtering](https://sourcing.thomasnet.com/), [ImportYeti dataset boundaries](https://www.importyeti.com/dataset-info) and [Alibaba RFQs](https://seller.alibaba.com/rfq) informed workflow design. None is represented as an authenticated integration.
-- Verification includes unit and contract tests, live read probes and Chrome interaction checks. Production is pending owner verification. Reverting the feature commit restores the former entry and search path. Retain room databases independently.
+- Verification includes unit and contract tests, live read probes and Chrome interaction checks. The owner requested direct deployment. Use the previous known-good Vercel deployment for rollback and retain room databases independently.
 
 This file is the auditable record for external GitHub projects, provider/runtime changes and product/engineering information that may improve Sales Radar AI. It is not a dependency wish list.
 

@@ -4,6 +4,67 @@ import { noticeAccounts, webAccounts } from './evidence.js'
 import { bankAccounts } from './bank.js'
 import { crawlEmbeddedPage } from '../api/embedded-crawler.js'
 import { linkedAccounts } from './evidence.js'
+import { federalAccounts } from './federal.js'
+import { relevant } from './relevance.js'
+
+test('federal contracts supply separate historical agency and recipient evidence with country provenance', () => {
+  const row = {
+    generated_internal_id: 'CONT_AWD_A1_0010_-NONE-_-NONE-',
+    'Award ID': 'A1',
+    Description: 'SPACE FLIGHT-QUALIFIED SOLAR PANEL',
+    'Recipient Name': 'Sample Supplier LLC',
+    'Awarding Agency': 'Agency',
+    'Start Date': '2025-03-01',
+    'Recipient Location': { location_country_code: 'ESP', address_line1: 'private' },
+  }
+  const out = federalAccounts(
+    [row, row, { ...row, generated_internal_id: '../bad' }],
+    'solar panels',
+    'broker',
+  )
+  assert.equal(out.length, 2)
+  assert.equal(out[0].country, '美国')
+  assert.equal(out[1].country, '西班牙')
+  assert.equal(out[0].url, out[1].url)
+  assert.ok(out[1].url.startsWith('https://www.usaspending.gov/award/CONT_AWD_'))
+  assert.equal(out[0].stage, 'history')
+  assert.equal(out[0].deadline, undefined)
+  assert.equal(JSON.stringify(out).includes('private'), false)
+  assert.equal(federalAccounts([row], 'solar panels', 'buyer')[0].side, 'supplier')
+  assert.equal(federalAccounts([row], 'solar panels', 'seller')[0].side, 'buyer')
+  assert.deepEqual(federalAccounts([row], 'coffee', 'seller'), [])
+  assert.deepEqual(
+    federalAccounts([{ ...row, 'Recipient Name': 'REDACTED' }], 'solar panels', 'buyer'),
+    [],
+  )
+})
+
+test('product coverage rejects adjacent tools and social searches exclude off-platform pages', () => {
+  assert.ok(!relevant('WATER PUMP PLIERS', 'water pumps'))
+  assert.ok(!relevant('BEARING PROTECTOR', 'bearings'))
+  assert.ok(!relevant('Water yard repair and hand pumps', 'water pumps'))
+  assert.ok(relevant('Supply of water circulation pumps', 'water pumps'))
+  const hits = [
+    'https://www.linkedin.com/company/sun',
+    'https://notlinkedin.com/company/sun',
+    'https://solar.example/',
+  ].map((url) => ({ url, title: 'Solar panels' }))
+  assert.equal(webAccounts(hits, 'solar panels', 'LinkedIn').length, 1)
+  assert.equal(webAccounts(hits, 'solar panels', 'Website').length, 3)
+})
+
+test('notice award records never inherit a bidding deadline', () => {
+  const record = {
+    'notice-title': { eng: 'Solar panels' },
+    'notice-type': 'can-standard',
+    'publication-number': '111111-2026',
+    'buyer-name': { eng: ['Agency'] },
+    'winner-name': { eng: ['Vendor'] },
+    'deadline-receipt-tender-date-lot': ['2027-01-01+01:00'],
+  }
+  const list = noticeAccounts([record], 'broker')
+  assert.ok(list.every((a) => a.stage === 'history' && !a.deadline))
+})
 test('homonyms and fragments are not evidence of the requested item', () => {
   const url = 'https://site.example/'
   assert.deepEqual(

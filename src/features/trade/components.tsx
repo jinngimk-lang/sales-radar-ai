@@ -201,7 +201,13 @@ export function AccountCard({
             <Profile key={p.url} {...p} />
           ))}
           {a.provider !== '企业官网' && (
-            <span className="fine">{a.published ? a.provider + ' · ' + a.published : '待核实'}</span>
+            <span className="fine">
+              {a.startDate
+                ? a.provider + ' · 起始 ' + a.startDate
+                : a.published
+                  ? a.provider + ' · ' + a.published
+                  : '待核实'}
+            </span>
           )}
         </div>
         <button className="details" onClick={open}>
@@ -232,6 +238,7 @@ export function Detail({
           {a.provider} · {a.observed} 查阅
         </h4>
         <p>{a.summary}</p>
+        {a.startDate && <p>合同起始日 {a.startDate} · 历史合同，当前意向未知</p>}
         {a.published && (
           <p>
             公告日期 {a.published}{' '}
