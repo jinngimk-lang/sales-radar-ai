@@ -80,7 +80,15 @@ export function Dialog({
     </dialog>
   )
 }
-export function CopyButton({ value, label = '复制' }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = '复制',
+  en = false,
+}: {
+  value: string
+  label?: string
+  en?: boolean
+}) {
   const [status, set] = useState('')
   return (
     <button
@@ -90,14 +98,14 @@ export function CopyButton({ value, label = '复制' }: { value: string; label?:
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
-          set('已复制')
+          set(en ? 'Copied' : '已复制')
         } catch {
-          set('请手动复制')
+          set(en ? 'Please copy manually' : '请手动复制')
         }
         setTimeout(() => set(''), 2000)
       }}
     >
-      {status === '已复制' ? <Check /> : <Copy />}
+      {status === '已复制' || status === 'Copied' ? <Check /> : <Copy />}
       {status || label}
     </button>
   )

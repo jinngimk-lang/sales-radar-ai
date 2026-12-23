@@ -145,6 +145,13 @@ async function main() {
     await page.keyboard.press('Escape')
     await page.setViewport({width:1440, height:1000})
 
+    await page.goto(BASE_URL + '/app/home?view=rooms&lang=en', {waitUntil:'domcontentloaded'})
+    await waitForBodyIncludes(page,'New discussion')
+    await page.click('.tr-rooms .tr-btn.blue')
+    await waitForBodyIncludes(page,'Display name')
+    await page.click('.room-language')
+    await waitForBodyIncludes(page,'对外称呼')
+
     await page.goto(`${BASE_URL}/app/targets`, { waitUntil: 'networkidle0' })
     await page.waitForSelector('input[placeholder="例如：欧洲工业机器人买家"]')
 
@@ -223,6 +230,7 @@ async function main() {
           checks: [
             'trade home, source details, role change and mobile width',
             'distinct broker candidates, private outreach and public account provenance',
+            'English discussion entry and Chinese language switch',
             'workspace navigation excludes Revenue',
             'saved target persists across reload',
             'clicked target -> Market Radar with targetId',

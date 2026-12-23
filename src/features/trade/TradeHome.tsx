@@ -143,7 +143,10 @@ export function TradeHome() {
   const [invite, setInvite] = useState(() =>
     location.hash.startsWith('#invite=') ? location.hash.slice(8) : '',
   )
-  const [page, setPage] = useState<Page>(invite ? 'rooms' : 'discover')
+  const [page, setPage] = useState<Page>(
+    invite || new URLSearchParams(location.search).get('view') === 'rooms' ? 'rooms' : 'discover',
+  )
+  const [english, setEnglish] = useState(() => new URLSearchParams(location.search).get('lang') === 'en')
   const [draft, setDraft] = useState('')
   const [region, setRegion] = useState('')
   const [p, setPlan] = useState(() => plan(examples[0], 'seller'))
@@ -210,7 +213,7 @@ export function TradeHome() {
       wait(false)
       setSources([])
     }
-    if (invite) {
+    if (invite || new URLSearchParams(location.search).has('view')) {
       setInvite('')
       history.replaceState(null, '', location.pathname)
     }
@@ -445,41 +448,67 @@ export function TradeHome() {
               </span>
               Sales Radar <b>AI</b>
             </button>
-            <nav>
-              {tabs.map(([k, t, I]) => (
-                <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
-                  <I />
-                  {t}
+            {page === 'rooms' && english ? (
+              <nav lang="en">
+                <button onClick={() => go('discover')}>Discover (中文)</button>
+                <button aria-current="page" onClick={() => go('rooms')}>
+                  Discussions
                 </button>
-              ))}
-              <details ref={toolsMenu}>
-                <summary>
-                  <LayoutGrid />
-                  更多工具
-                  <ChevronDown />
-                </summary>
-                <div>
-                  {tools.map(([t, r]) => (
-                    <Link key={r} to={'/app/' + r}>
-                      {t}
-                      <ArrowUpRight />
-                    </Link>
-                  ))}
-                </div>
-              </details>
-            </nav>
-            <div className="tr-actions">
-              <button aria-label="历史搜索" title="历史搜索" onClick={() => show('history')}>
-                <History />
-              </button>
-              <button aria-label="帮助" onClick={() => show('help')}>
-                <CircleHelp />
-              </button>
-              <i />
-              <Link to="/app/account" title="工作区设置" aria-label="工作区设置">
-                <Settings2 />
-              </Link>
-            </div>
+              </nav>
+            ) : (
+              <nav>
+                {tabs.map(([k, t, I]) => (
+                  <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
+                    <I />
+                    {t}
+                  </button>
+                ))}
+                <details ref={toolsMenu}>
+                  <summary>
+                    <LayoutGrid />
+                    更多工具
+                    <ChevronDown />
+                  </summary>
+                  <div>
+                    {tools.map(([t, r]) => (
+                      <Link key={r} to={'/app/' + r}>
+                        {t}
+                        <ArrowUpRight />
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              </nav>
+            )}
+            {page === 'rooms' ? (
+              <div className="tr-actions">
+                <button
+                  className="room-language"
+                  onClick={() => {
+                    const url = new URL(location.href)
+                    url.searchParams.set('view', 'rooms')
+                    url.searchParams.set('lang', english ? 'zh' : 'en')
+                    history.replaceState(null, '', url)
+                    setEnglish(!english)
+                  }}
+                >
+                  {english ? '中文' : 'English'}
+                </button>
+              </div>
+            ) : (
+              <div className="tr-actions">
+                <button aria-label="历史搜索" title="历史搜索" onClick={() => show('history')}>
+                  <History />
+                </button>
+                <button aria-label="帮助" onClick={() => show('help')}>
+                  <CircleHelp />
+                </button>
+                <i />
+                <Link to="/app/account" title="工作区设置" aria-label="工作区设置">
+                  <Settings2 />
+                </Link>
+              </div>
+            )}
           </div>
         </header>
         {page === 'discover' && (
@@ -593,6 +622,7 @@ export function TradeHome() {
       <main className="wrap tr-main">
         {page === 'rooms' ? (
           <Rooms
+            en={english}
             role={creating?.role || p.role}
             product={creating?.product || (!sample ? p.product : '')}
             invite={invite}

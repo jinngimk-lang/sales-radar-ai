@@ -875,6 +875,21 @@
   max-width: 1020px;
   margin: auto;
 }
+.trade .tr-actions .room-language {
+  width: auto;
+  border-radius: 9px;
+  color: white;
+  border: 1px solid #ffffff55;
+  padding: 7px 13px;
+  font-size: 14px;
+}
+.trade .invite-languages {
+  margin: 10px 0;
+}
+.trade .invite-languages .tr-btn[aria-pressed='true'] {
+  background: #204ddb;
+  color: white;
+}
 .trade .room-line {
   display: flex;
   justify-content: flex-start;

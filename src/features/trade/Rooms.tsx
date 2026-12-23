@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, MessagesSquare, Plus, Send, UserPlus } from 'lucide-react'
 import { api, CopyButton, read, write } from './components'
-import { Role, roles } from './planner'
+import { Role, roles as zh } from './planner'
 
 type Access = { id: string; token: string; role: Role; product: string }
 type Message = { role: Role; id: string; text: string; at: number }
@@ -16,25 +16,40 @@ interface State extends Access {
   agreed: Role[]
   pending: Role[]
 }
-const keys = Object.keys(roles) as Role[]
+const keys = Object.keys(zh) as Role[]
+const englishRoles = { seller: 'Seller', buyer: 'Buyer', broker: 'Intermediary' }
+function translateError(error: string, en: boolean) {
+  if (!en || !error) return error
+  if (error.includes('链接'))
+    return 'This invitation is invalid, expired or already used. Please request a new one.'
+  if (error.includes('要点'))
+    return 'The terms have changed. Review the latest version before confirming.'
+  if (error.includes('请求频繁')) return 'Too many requests. Please try again shortly.'
+  if (error.includes('1000')) return 'Message limit reached. Please start a new discussion.'
+  if (error.includes('输入')) return 'Check the required fields and length limits.'
+  return 'Could not connect. Please try again.'
+}
 function problem(err: unknown) {
   return err instanceof Error && /[\u4e00-\u9fff]/.test(err.message)
     ? err.message
     : '暂时无法连接，请稍后重试'
 }
 export function Rooms({
+  en,
   role,
   product,
   invite,
   creating = false,
   leave,
 }: {
+  en: boolean
   role: Role
   product: string
   invite: string
   creating?: boolean
   leave: () => void
 }) {
+  const roles = en ? englishRoles : zh
   const [recents, setRecents] = useState(() => read<Access[]>('rooms', []))
   const [active, setActive] = useState<Access>()
   const [form, show] = useState(creating || !!invite)
@@ -63,6 +78,7 @@ export function Rooms({
   if (active)
     return (
       <Thread
+        en={en}
         key={active.token}
         access={active}
         exit={() => {
@@ -72,13 +88,13 @@ export function Rooms({
       />
     )
   return (
-    <div className="tr-rooms">
+    <div className="tr-rooms" lang={en ? 'en' : 'zh-CN'}>
       <div className="tr-between">
-        <h2>洽谈室</h2>
+        <h2>{en ? 'Discussions' : '洽谈室'}</h2>
         {!form && (
           <button className="tr-btn blue" onClick={() => show(true)}>
             <Plus />
-            新建洽谈
+            {en ? 'New discussion' : '新建洽谈'}
           </button>
         )}
       </div>
@@ -106,7 +122,12 @@ export function Rooms({
               write('rooms', list)
               setRecents(list)
               setActive(access)
-              if (invite) history.replaceState(null, '', location.pathname)
+              if (invite)
+                history.replaceState(
+                  null,
+                  '',
+                  location.pathname + '?view=rooms&lang=' + (en ? 'en' : 'zh'),
+                )
             } catch (e) {
               setErr(problem(e))
             } finally {
@@ -117,19 +138,27 @@ export function Rooms({
           <h3>
             {invite
               ? preview
-                ? '受邀加入 · ' + roles[preview.role] + ' · ' + preview.product
+                ? (en ? 'Invitation · ' : '受邀加入 · ') + roles[preview.role] + ' · ' + preview.product
                 : err
-                  ? '邀请暂不可用'
-                  : '正在核实邀请…'
-              : '创建邀请制洽谈室'}
+                  ? en
+                    ? 'Invitation unavailable'
+                    : '邀请暂不可用'
+                  : en
+                    ? 'Checking invitation…'
+                    : '正在核实邀请…'
+              : en
+                ? 'Create a private discussion'
+                : '创建邀请制洽谈室'}
           </h3>
           <p className="muted">
-            加入后，室内成员可见你的称呼、消息与交易要点。请先核验对方身份，勿分享敏感资料。
+            {en
+              ? 'Members will see your display name, messages and shared terms. Verify identities separately and keep sensitive information private.'
+              : '加入后，室内成员可见你的称呼、消息与交易要点。请先核验对方身份，勿分享敏感资料。'}
           </p>
           {!invite && (
             <>
               <label>
-                我的身份
+                {en ? 'My role' : '我的身份'}
                 <select value={current} onChange={(e) => setRole(e.target.value as Role)}>
                   {keys.map((k) => (
                     <option key={k} value={k}>
@@ -139,53 +168,63 @@ export function Rooms({
                 </select>
               </label>
               <label>
-                产品
+                {en ? 'Product' : '产品'}
                 <input
                   maxLength={100}
                   required
                   value={item}
                   onChange={(e) => setProduct(e.target.value)}
-                  placeholder="产品与规格"
+                  placeholder={en ? 'Product and specifications' : '产品与规格'}
                 />
               </label>
             </>
           )}
           <label>
-            对外称呼
+            {en ? 'Display name' : '对外称呼'}
             <input
               maxLength={40}
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="公司简称或昵称"
+              placeholder={en ? 'Company or nickname' : '公司简称或昵称'}
             />
           </label>
-          {err && <p role="alert">{err}</p>}
+          {err && <p role="alert">{translateError(err, en)}</p>}
           <div className="tr-row">
             <button
               disabled={busy || !name.trim() || (invite ? !preview : !item.trim())}
               className="tr-btn blue"
             >
-              {invite ? '确认加入' : '创建洽谈室'}
+              {invite ? (en ? 'Join discussion' : '确认加入') : en ? 'Create discussion' : '创建洽谈室'}
             </button>
             <button type="button" className="tr-btn" onClick={() => (invite ? leave() : show(false))}>
-              取消
+              {en ? 'Cancel' : '取消'}
             </button>
           </div>
           {!invite && (
             <p className="fine">
-              创建后可分别复制邀请链接。不会自动邀请推荐企业，也不会向外部平台发送消息。
+              {en
+                ? 'You can copy separate invitations after creating the room. Nobody will be contacted automatically.'
+                : '创建后可分别复制邀请链接。不会自动邀请推荐企业，也不会向外部平台发送消息。'}
             </p>
           )}
         </form>
       ) : (
         <>
-          <p className="muted">本浏览器保存的成员入口。分享邀请后，对方可在同一服务上加入。</p>
+          <p className="muted">
+            {en
+              ? 'Your room access is stored in this browser. Clearing site data removes your access.'
+              : '本浏览器保存的成员入口。分享邀请后，对方可在同一服务上加入。'}
+          </p>
           {!recents.length && (
             <div className="blank">
               <MessagesSquare />
-              <h3>还没有洽谈</h3>
-              <p>创建一个房间，邀请买家、卖家或中间商共同核对需求。</p>
+              <h3>{en ? 'No discussions yet' : '还没有洽谈'}</h3>
+              <p>
+                {en
+                  ? 'Invite a buyer, seller or intermediary to review requirements together.'
+                  : '创建一个房间，邀请买家、卖家或中间商共同核对需求。'}
+              </p>
             </div>
           )}
           {recents.map((a) => (
@@ -200,7 +239,9 @@ export function Rooms({
     </div>
   )
 }
-function Thread({ access, exit }: { access: Access; exit: () => void }) {
+function Thread({ access, exit, en }: { access: Access; exit: () => void; en: boolean }) {
+  const roles = en ? englishRoles : zh
+  const [inviteEnglish, setInviteEnglish] = useState(en)
   const [room, setRoom] = useState<State>()
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -208,6 +249,7 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
   const [message, setMessage] = useState('')
   const [link, setLink] = useState('')
   const [linkRole, setLinkRole] = useState<Role>()
+  const inviteUrl = inviteEnglish ? link.replace('#invite=', '?lang=en#invite=') : link
   const box = useRef<HTMLDivElement>(null)
   const sequence = useRef(0),
     sending = useRef(false)
@@ -269,19 +311,27 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
     if (box.current) box.current.scrollTop = box.current.scrollHeight
   }, [room?.messages.length])
   return (
-    <div className="tr-rooms">
+    <div className="tr-rooms" lang={en ? 'en' : 'zh-CN'}>
       <button onClick={exit} className="text-link">
         <ArrowLeft size={16} />
-        全部洽谈
+        {en ? 'All discussions' : '全部洽谈'}
       </button>
       <h2>{access.product}</h2>
-      {err && <p role="alert">{err}</p>}
-      {!room && !err && <p>正在读取消息…</p>}
+      {err && <p role="alert">{translateError(err, en)}</p>}
+      {!room && !err && <p>{en ? 'Loading messages…' : '正在读取消息…'}</p>}
       {room && (
         <>
           <p className="muted">
-            {room.local ? '本机数据库 · 仅能从可访问此服务的浏览器加入。' : '共享数据库 · '}
-            成员身份由本人填写，消息每 4 秒刷新。
+            {room.local
+              ? en
+                ? 'Local storage · '
+                : '本机数据库 · 仅能从可访问此服务的浏览器加入。'
+              : en
+                ? 'Shared room · '
+                : '共享数据库 · '}
+            {en
+              ? 'Names are self-reported. Messages refresh every four seconds and are shown in the original language.'
+              : '成员身份由本人填写，消息每 4 秒刷新。'}
           </p>
           <div className="conversation">
             <div className="panel">
@@ -291,7 +341,7 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                   return m ? (
                     <span className="member" key={k}>
                       {roles[k]} · {m.name}
-                      {room.role === k ? '（我）' : ''}
+                      {room.role === k ? (en ? ' (you)' : '（我）') : ''}
                     </span>
                   ) : room.owner === room.role ? (
                     <button
@@ -301,11 +351,13 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                       onClick={() => run('invite', { role: k })}
                     >
                       <UserPlus />
-                      邀请{roles[k]}
+                      {en ? 'Invite ' : '邀请'}
+                      {roles[k]}
                     </button>
                   ) : (
                     <span className="fine" key={k}>
-                      {roles[k]}未加入
+                      {roles[k]}
+                      {en ? ' has not joined' : '未加入'}
                     </span>
                   )
                 })}
@@ -319,7 +371,7 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                       disabled={busy}
                       onClick={() => run('revoke', { role: k })}
                     >
-                      撤销{roles[k]}邀请
+                      {en ? 'Revoke invitation for ' + roles[k] : '撤销' + roles[k] + '邀请'}
                     </button>
                   ))}
                 </div>
@@ -327,24 +379,48 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
               {link && linkRole && room.pending.includes(linkRole) && (
                 <div className="invite">
                   <p>
-                    {roles[linkRole]}专属链接 · 单次有效，24
-                    小时过期。再次生成会替换旧链接，持有者可查看室内历史记录。
+                    {roles[linkRole]}
+                    {en
+                      ? ' invitation · single use, expires in 24 hours. A new link replaces this one. Anyone who joins can read the full history.'
+                      : '专属链接 · 单次有效，24 小时过期。再次生成会替换旧链接，持有者加入后可查看室内历史记录。'}
                   </p>
+                  <div className="tr-row invite-languages">
+                    <button
+                      className="tr-btn"
+                      aria-pressed={!inviteEnglish}
+                      onClick={() => setInviteEnglish(false)}
+                    >
+                      中文邀请
+                    </button>
+                    <button
+                      className="tr-btn"
+                      aria-pressed={inviteEnglish}
+                      onClick={() => setInviteEnglish(true)}
+                    >
+                      English invite
+                    </button>
+                  </div>
                   <input
-                    aria-label="邀请链接"
+                    aria-label={en ? 'Invitation link' : '邀请链接'}
                     readOnly
-                    value={link}
+                    value={inviteUrl}
                     onFocus={(e) => e.target.select()}
                   />
-                  <CopyButton value={link} label="复制邀请" />
+                  <CopyButton en={en} value={inviteUrl} label={en ? 'Copy invitation' : '复制邀请'} />
                 </div>
               )}
               <div className="messages" aria-live="polite" ref={box}>
-                {!room.messages.length && <p className="muted">从产品规格、采购量和交期开始交流。</p>}
+                {!room.messages.length && (
+                  <p className="muted">
+                    {en
+                      ? 'Start with specifications, quantity and delivery dates.'
+                      : '从产品规格、采购量和交期开始交流。'}
+                  </p>
+                )}
                 {room.messages.map((m) => (
                   <div key={m.id} className={m.role === room.role ? 'mine' : ''}>
                     <small>
-                      {roles[m.role]} · {new Date(m.at).toLocaleString()}
+                      {roles[m.role]} · {new Date(m.at).toLocaleString(en ? 'en-GB' : 'zh-CN')}
                     </small>
                     <p>{m.text}</p>
                   </div>
@@ -371,19 +447,28 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                     nonce.current = ''
                     setMessage(e.target.value)
                   }}
-                  placeholder="发给室内所有成员"
-                  aria-label="消息"
+                  placeholder={en ? 'Message all members' : '发给室内所有成员'}
+                  aria-label={en ? 'Message' : '消息'}
                 />
                 <button disabled={busy || !message.trim()} className="tr-btn blue">
                   <Send />
-                  发送
+                  {en ? 'Send' : '发送'}
                 </button>
               </form>
             </div>
             <div className="panel">
-              <h3>共同核对 {room.revision ? '· 第 ' + room.revision + ' 版' : ''}</h3>
+              <h3>
+                {en ? 'Shared terms' : '共同核对'}{' '}
+                {room.revision
+                  ? en
+                    ? '· Version ' + room.revision
+                    : '· 第 ' + room.revision + ' 版'
+                  : ''}
+              </h3>
               <p className="muted">
-                建议写明规格、数量、币种、含税价格、交货地、样品、中间商职责与费用。修改后需重新确认。
+                {en
+                  ? 'Include specifications, quantity, price, tax, currency, delivery, samples and intermediary fees. Changes require a new confirmation.'
+                  : '建议写明规格、数量、币种、含税价格、交货地、样品、中间商职责与费用。修改后需重新确认。'}
               </p>
               {writing ? (
                 <>
@@ -394,23 +479,25 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                         setWriting({
                           ...writing,
                           terms: [
-                            '产品与规格 · ' + room.product,
-                            '数量与起订量 · ',
-                            '样品和验收标准 · ',
-                            '币种、单价和含税范围 · ',
-                            '交货地、方式与交期 · ',
-                            '引荐职责、费用及触发条件 · ',
-                            '下一步、负责人和时间 · ',
+                            (en ? 'Product and specifications · ' : '产品与规格 · ') + room.product,
+                            en ? 'Quantity and minimum order · ' : '数量与起订量 · ',
+                            en ? 'Samples and acceptance · ' : '样品和验收标准 · ',
+                            en ? 'Currency, unit price and taxes · ' : '币种、单价和含税范围 · ',
+                            en ? 'Destination, shipping and delivery date · ' : '交货地、方式与交期 · ',
+                            en
+                              ? 'Introduction scope, fees and triggers · '
+                              : '引荐职责、费用及触发条件 · ',
+                            en ? 'Next action, owner and date · ' : '下一步、负责人和时间 · ',
                           ].join('\n'),
                         })
                       }
                     >
-                      插入询报价清单
+                      {en ? 'Insert quotation checklist' : '插入询报价清单'}
                     </button>
                   )}
                   <textarea
                     rows={8}
-                    aria-label="交易要点"
+                    aria-label={en ? 'Terms' : '交易要点'}
                     maxLength={1200}
                     value={writing.terms}
                     onChange={(e) => setWriting({ ...writing, terms: e.target.value })}
@@ -423,10 +510,10 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                         if (await run('terms', writing)) setWriting(undefined)
                       }}
                     >
-                      分享给所有人
+                      {en ? 'Share with everyone' : '分享给所有人'}
                     </button>
                     <button className="text-link" onClick={() => setWriting(undefined)}>
-                      取消
+                      {en ? 'Cancel' : '取消'}
                     </button>
                   </div>
                 </>
@@ -436,8 +523,10 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                     <>
                       <p className="terms">{room.terms}</p>
                       <p className="fine">
-                        {room.editor && roles[room.editor]}更新 · 已确认{' '}
-                        {room.agreed.map((x) => roles[x]).join('、') || '暂无'}
+                        {room.editor && roles[room.editor]}
+                        {en ? ' updated · Confirmed by ' : '更新 · 已确认 '}
+                        {room.agreed.map((x) => roles[x]).join(en ? ', ' : '、') ||
+                          (en ? 'None' : '暂无')}
                       </p>
                     </>
                   )}
@@ -446,7 +535,7 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                       className="tr-btn"
                       onClick={() => setWriting({ terms: room.terms, revision: room.revision })}
                     >
-                      {room.terms ? '修改' : '填写要点'}
+                      {room.terms ? (en ? 'Edit' : '修改') : en ? 'Add terms' : '填写要点'}
                     </button>
                     {room.terms && !room.agreed.includes(room.role) && (
                       <button
@@ -455,24 +544,34 @@ function Thread({ access, exit }: { access: Access; exit: () => void }) {
                         onClick={() => run('agree', { revision: room.revision })}
                       >
                         <Check />
-                        确认本版
+                        {en ? 'Confirm this version' : '确认本版'}
                       </button>
                     )}
                     {room.terms && (
                       <CopyButton
-                        label="复制本版"
+                        en={en}
+                        label={en ? 'Copy this version' : '复制本版'}
                         value={[
-                          room.product + ' · 第 ' + room.revision + ' 版',
+                          room.product +
+                            (en ? ' · Version ' + room.revision : ' · 第 ' + room.revision + ' 版'),
                           room.terms,
-                          '室内已确认 · ' + (room.agreed.map((k) => roles[k]).join('、') || '暂无'),
-                          '仅为沟通记录，订单及签约需另行办理。',
+                          (en ? 'Confirmed in this room · ' : '室内已确认 · ') +
+                            (room.agreed.map((k) => roles[k]).join(en ? ', ' : '、') ||
+                              (en ? 'None' : '暂无')),
+                          en
+                            ? 'For discussion only. Orders and contracts are handled separately.'
+                            : '仅为沟通记录，订单及签约需另行办理。',
                         ].join('\n')}
                       />
                     )}
                   </div>
                 </>
               )}
-              <p className="fine">确认只记录成员对本版要点的反馈。订单、签约与付款需另行办理。</p>
+              <p className="fine">
+                {en
+                  ? 'Confirmation only records feedback on this version. Orders, contracts and payments are handled separately.'
+                  : '确认只记录成员对本版要点的反馈。订单、签约与付款需另行办理。'}
+              </p>
             </div>
           </div>
         </>
