@@ -2,7 +2,9 @@ import json
 import os
 from threading import Lock
 from time import time
+from urllib.parse import unquote, urlsplit
 
+import certifi
 import httpx
 import psycopg
 from fastapi import FastAPI, Request
@@ -28,9 +30,23 @@ lock = Lock()
 
 
 def connect():
-    return psycopg.connect(
-        os.environ["TRADE_DATABASE_URL"], connect_timeout=7, prepare_threshold=None
-    )
+    dsn = os.environ["TRADE_DATABASE_URL"].strip()
+    url = urlsplit(dsn)
+    if (url.hostname or "").endswith(".neon.tech"):
+        # Node and libpq accept different DSN options. Bind the database fields
+        # separately and trust the packaged CA set in a serverless filesystem.
+        return psycopg.connect(
+            host=url.hostname,
+            port=url.port or 5432,
+            user=unquote(url.username or ""),
+            password=unquote(url.password or ""),
+            dbname=unquote(url.path[1:]),
+            sslmode="verify-full",
+            sslrootcert=certifi.where(),
+            connect_timeout=8,
+            prepare_threshold=None,
+        )
+    return psycopg.connect(dsn, connect_timeout=8, prepare_threshold=None)
 
 
 def limit(ip, key, maximum):
@@ -196,7 +212,30 @@ async def radar(request: Request, path: str):
         return error(str(e))
     except (json.JSONDecodeError, UnicodeError):
         return error("资料格式有误")
-    except Exception:  # noqa: BLE001 - avoid disclosing provider or database errors to clients.
+    except Exception as exc:  # noqa: BLE001 - avoid disclosing provider or database errors to clients.
+        reason = next(
+            (
+                s
+                for s in (
+                    "certificate",
+                    "invalid connection option",
+                    "password authentication",
+                    "could not translate",
+                    "SSL",
+                    "timeout",
+                    "permission denied",
+                )
+                if s in str(exc)
+            ),
+            "other",
+        )
+        print(
+            "TAKO service error",
+            type(exc).__name__,
+            getattr(exc, "sqlstate", None),
+            reason,
+            flush=True,
+        )
         return error(
             "本次未取得完整回答，请稍后重试。没有自动重发。"
             if op in ("agent", "plan", "creative")
