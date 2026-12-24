@@ -1,9 +1,7 @@
 import { useRef, useState, useEffect, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Workbench, areaNames as regionNames, toolNames, type ToolName } from './Workbench'
+import { Bot, Target, ScanLine, Check } from 'lucide-react'
 import {
-  ArrowRight,
-  ArrowUpRight,
-  Bookmark,
   Box,
   ChevronDown,
   CircleHelp,
@@ -11,13 +9,10 @@ import {
   Earth,
   Globe2,
   History,
-  LayoutGrid,
   LoaderCircle,
-  MessagesSquare,
   Network,
   Package,
   Plus,
-  Radar,
   RefreshCw,
   Search,
   Settings2,
@@ -41,25 +36,22 @@ import {
   shortlist,
   sides,
 } from './planner'
-import { Globe } from './Globe'
+import { Gallery } from './Gallery'
 import { AccountCard, Detail, Dialog, identity, read, write, api } from './components'
 import { Rooms } from './Rooms'
 import { PublicAccounts, Introduce } from './TradeDialogs'
 import { accountsFor, isTimely as upcoming } from './connections'
-import { createCommercialTarget, listCommercialTargets } from '../../services/commercial-targets'
 import './trade.css'
+import './tako.css'
 
 type Saved = { a: Account; p: Plan }
 const examples = ['咖啡生豆', '光伏组件', '工业机器人']
 const tools = [
-  ['AI 工作台', 'command'],
-  ['商业目标', 'targets'],
-  ['市场雷达', 'market'],
-  ['高级搜索', 'discover'],
-  ['沟通记录', 'communication'],
-  ['已核实意向', 'intent'],
-  ['设置', 'account'],
-]
+  ['command', Bot],
+  ['targets', Target],
+  ['market', ScanLine],
+  ['routes', SlidersHorizontal],
+] as const
 const platforms: Record<string, string> = {
   LinkedIn: 'linkedin.com/company',
   Instagram: 'instagram.com',
@@ -72,13 +64,13 @@ const platforms: Record<string, string> = {
   Europages: 'europages.com',
   Reddit: 'reddit.com',
   小红书: 'xiaohongshu.com',
+  抖音: 'douyin.com',
 }
-const titles = { seller: '全球买家', buyer: '全球供应商', broker: '全球供需' }
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))]
 const tabs = [
-  ['discover', '全球发现', Compass],
-  ['saved', '我的收藏', Bookmark],
-  ['rooms', '洽谈室', MessagesSquare],
+  ['discover', '全球发现'],
+  ['saved', '我的收藏'],
+  ['rooms', '洽谈室'],
 ] as const
 type Page = (typeof tabs)[number][0]
 type Option = { key: string; items: Account[]; status: string }
@@ -107,17 +99,9 @@ function Select({
     </label>
   )
 }
-const regionNames: Record<string, string> = {
-  北美: 'North America',
-  欧洲: 'Europe',
-  东南亚: 'Southeast Asia',
-  中东: 'Middle East',
-  非洲: 'Africa',
-  南美: 'South America',
-  大洋洲: 'Oceania',
-  东亚: 'East Asia',
-}
 const inRegion: Record<string, string[]> = {
+  美国: ['美国'],
+  中国: ['中国'],
   北美: ['美国', '加拿大', '墨西哥'],
   东南亚: '新加坡 马来西亚 泰国 印度尼西亚 越南 菲律宾 柬埔寨 老挝 文莱 东帝汶 缅甸'.split(' '),
   东亚: ['中国', '日本', '韩国', '蒙古'],
@@ -137,19 +121,31 @@ const inRegion: Record<string, string[]> = {
 }
 const profileLabels = (a: Account) => [
   a.provider === '企业官网' ? '官网' : a.published || a.startDate ? a.provider : '网页',
+  ...(platforms[a.provider] ? [a.provider] : []),
   ...a.profiles.map((t) => t.label),
 ]
 export function TradeHome() {
   const [invite, setInvite] = useState(() =>
     location.hash.startsWith('#invite=') ? location.hash.slice(8) : '',
   )
+  const entry = useMemo(() => new URLSearchParams(location.search), [])
+  const first = entry.get('tool') || ''
+  const [tool, setTool] = useState<ToolName | ''>(() =>
+    Object.prototype.hasOwnProperty.call(toolNames, first) ? (first as ToolName) : '',
+  )
+  const [paneContext, setPaneContext] = useState<Plan>()
+  const [focusLead, setFocusLead] = useState<Saved>()
+  const [agent, setAgent] = useState<string | null>(null)
   const [page, setPage] = useState<Page>(
-    invite || new URLSearchParams(location.search).get('view') === 'rooms' ? 'rooms' : 'discover',
+    invite || ['communication', 'intent'].includes(first) || entry.get('view') === 'rooms'
+      ? 'rooms'
+      : 'discover',
   )
   const [english, setEnglish] = useState(() => new URLSearchParams(location.search).get('lang') === 'en')
-  const [draft, setDraft] = useState('')
-  const [region, setRegion] = useState('')
+  const [draft, setDraft] = useState(entry.get('product')?.slice(0, 100) || '')
+  const [region, setRegion] = useState(() => read<string>('region', ''))
   const [p, setPlan] = useState(() => plan(examples[0], 'seller'))
+  const [publishing, publish] = useState(false)
   const [sample, setSample] = useState(true)
   const [sources, setSources] = useState<Option[]>([])
   const [selected, select] = useState<Saved>()
@@ -159,13 +155,17 @@ export function TradeHome() {
   const [country, setCountry] = useState('')
   const [platform, setPlatform] = useState('')
   const [side, setSide] = useState('')
-  const [keyword, setKeyword] = useState('')
+  const [keyword, setKeyword] = useState(() =>
+    draft.trim() ? plan(draft, 'seller').term : 'green coffee',
+  )
   const [angle, setAngle] = useState('')
   const [network, setNetwork] = useState('')
-  const [dialog, show] = useState('')
+  const [dialog, show] = useState(first === 'routes' ? 'routes' : '')
   const [creating, create] = useState<Plan>()
   const [toast, notify] = useState('')
   const [count, setCount] = useState(12)
+  const [layout, setLayout] = useState('')
+  const [order, sortBy] = useState('')
   const [scope, setScope] = useState('')
   const [timely, onlyTimely] = useState(false)
   const [model, setModel] = useState('')
@@ -173,9 +173,16 @@ export function TradeHome() {
   const planned = useRef(new Map<string, Promise<Plan>>())
   const [planning, wait] = useState(false)
   useEffect(() => {
-    api<{ model: string | null }>('config', {})
-      .then((x) => setModel(x.model || ''))
-      .catch(() => setModel(''))
+    if (first) history.replaceState(history.state, '', location.pathname)
+    api<{ model: string | null; agent?: { model: string | null } }>('config', {})
+      .then((x) => {
+        setModel(x.model || '')
+        setAgent(x.agent?.model || '')
+      })
+      .catch(() => {
+        setModel('')
+        setAgent('')
+      })
   }, [])
   const [activeRoute, setRoute] = useState('')
   const [selectedPlatform, choosePlatform] = useState('')
@@ -187,8 +194,18 @@ export function TradeHome() {
       if (toolsMenu.current && !toolsMenu.current.contains(e.target as Node))
         toolsMenu.current.open = false
     }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape' && toolsMenu.current?.open) {
+        toolsMenu.current.open = false
+        toolsMenu.current.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('keydown', escape)
+    document.addEventListener('focusin', outside)
     document.addEventListener('click', outside)
     return () => {
+      document.removeEventListener('keydown', escape)
+      document.removeEventListener('focusin', outside)
       document.removeEventListener('click', outside)
       cancel.current.abort()
     }
@@ -208,6 +225,20 @@ export function TradeHome() {
     onlyTimely(false)
   }
   function go(next: Page) {
+    if (next === 'discover' && page === 'discover' && !sample) {
+      cancel.current.abort()
+      setSample(true)
+      setSources([])
+      setDraft('')
+      setPlan(plan(examples[0], p.role))
+      setScope('')
+      setRoute('')
+      choosePlatform('')
+    }
+    if (toolsMenu.current) toolsMenu.current.open = false
+    setTool('')
+    setPaneContext(undefined)
+    setFocusLead(undefined)
     if (planning) {
       cancel.current.abort()
       wait(false)
@@ -243,7 +274,7 @@ export function TradeHome() {
     const items = [...local, ...remote]
     return items
       .filter((a) => {
-        const k = identity(a)
+        const k = a.side === 'unknown' ? a.url.split('#')[0].replace(/\/$/, '') : identity(a)
         if (seen.has(k)) return false
         seen.add(k)
         return true
@@ -270,6 +301,9 @@ export function TradeHome() {
     opts: { phrase?: string; network?: string; route?: RouteIdea; region?: string } = {},
   ) {
     if (!product.trim()) return input.current?.focus()
+    setTool('')
+    setPaneContext(undefined)
+    setFocusLead(undefined)
     cancel.current.abort()
     const controller = new AbortController()
     cancel.current = controller
@@ -327,32 +361,27 @@ export function TradeHome() {
       if (!searchRegion || searchRegion === '欧洲')
         searches.push({ key: 'TED', url: 'ted', query: term, platform: '' })
       searches.push({ key: '世界银行', url: 'bank', query: term, platform: '' })
-      if (!searchRegion || searchRegion === '北美' || role !== 'seller')
+      if (!searchRegion || searchRegion === '北美' || searchRegion === '美国' || role !== 'seller')
         searches.push({ key: '美国合同', url: 'federal', query: term, platform: '' })
     }
-    searches.push({
-      key: focus || '公开网页',
-      url: 'web',
-      query: [commercial, areas, focus ? 'site:' + platforms[focus] : ''].join(' ').trim(),
-      platform: focus || 'Website',
-    })
-    if (!focus) {
-      const via = path || next.routes[0]
+    if (!focus)
       searches.push({
-        key: 'LinkedIn',
+        key: '公开网页',
         url: 'web',
-        query: [term, path?.alternates?.[0] || via.terms, areas, 'site:linkedin.com/company'].join(' '),
-        platform: 'LinkedIn',
+        query: [commercial, areas].join(' ').trim(),
+        platform: 'Website',
       })
-      const secondary = path || next.routes[1]
-      const social = role === 'buyer' ? 'Alibaba' : 'Instagram'
+    for (const platform of focus ? [focus] : Object.keys(platforms)) {
+      const zh = ['抖音', '小红书'].includes(platform)
+      const words = zh ? next.product : term
+      const intent = zh ? path?.label : path?.terms
       searches.push({
-        key: social,
+        key: platform,
         url: 'web',
-        query: [term, path?.alternates?.[1] || secondary.terms, areas, 'site:' + platforms[social]].join(
-          ' ',
-        ),
-        platform: social,
+        query: [words, intent, zh ? searchRegion : areas, 'site:' + platforms[platform]]
+          .filter(Boolean)
+          .join(' '),
+        platform,
       })
     }
     const result = searches.map(({ key }) => ({ key, items: [], status: '检索中' }))
@@ -366,9 +395,10 @@ export function TradeHome() {
     setSources(result)
     clear()
     setPage('discover')
+    window.scrollTo(0, 0)
     show('')
     select(undefined)
-    const history = unique([product.trim(), ...recent]).slice(0, 10)
+    const history = unique([next.product, ...recent]).slice(0, 10)
     setRecent(history)
     write('recent', history)
     setNetwork(focus)
@@ -382,7 +412,12 @@ export function TradeHome() {
         try {
           const data = await api<{ items: Account[]; partial?: boolean }>(
             s.url,
-            { term, role, query: s.query, platform: s.platform },
+            {
+              term: ['抖音', '小红书'].includes(s.platform) ? next.product : term,
+              role,
+              query: s.query,
+              platform: s.platform,
+            },
             signal,
           )
           items = data.items.filter(
@@ -412,41 +447,52 @@ export function TradeHome() {
   )
   const sectors = unique(list.map(({ a }) => a.sector))
   const matches = filtered.filter(({ a }) => !sector || a.sector === sector)
+  if (order === '最近发布')
+    matches.sort((x, y) =>
+      (y.a.published || y.a.startDate || '').localeCompare(x.a.published || x.a.startDate || ''),
+    )
+  if (order === '先到期')
+    matches.sort((x, y) =>
+      (upcoming(x.a) ? x.a.deadline! : 'z').localeCompare(upcoming(y.a) ? y.a.deadline! : 'z'),
+    )
+  if (order === '有公开账号优先') matches.sort((x, y) => y.a.profiles.length - x.a.profiles.length)
   const items = list.map((x) => x.a)
   const profiles = accountsFor(items)
   const reset = () => {
+    setPaneContext(p)
     setNetwork(selectedPlatform)
     setKeyword(p.term)
     setAngle(activeRoute)
     show('routes')
   }
-  async function target() {
-    const goal =
-      p.role === 'seller' ? 'FIND_BUYERS' : p.role === 'buyer' ? 'FIND_SUPPLIERS' : 'FIND_PARTNERS'
-    try {
-      if ((await listCommercialTargets()).some((t) => t.goal === goal && t.product === p.product))
-        return notify('商业目标中已存在')
-      await createCommercialTarget({
-        name: p.product + ' · ' + titles[p.role],
-        goal,
-        product: p.product,
-      })
-      notify('已添加到商业目标')
-    } catch {
-      notify('请检查产品名是否至少有两个字符及本地存储空间')
-    }
+  const close = () => {
+    setPaneContext(undefined)
+    show('')
   }
-  const close = () => show('')
+  const current =
+    paneContext || focusLead?.p || (draft.trim() && draft.trim() !== p.product ? plan(draft, p.role) : p)
+  function openTool(name: ToolName | 'routes', lead?: Saved) {
+    if (toolsMenu.current?.open) {
+      toolsMenu.current.open = false
+      toolsMenu.current.querySelector('summary')?.focus()
+    }
+    setFocusLead(lead)
+    if (lead) setPaneContext(undefined)
+    if (name === 'routes') {
+      setKeyword(current.term)
+      setAngle(current === p ? activeRoute : '')
+      setNetwork(selectedPlatform)
+      show('routes')
+    } else setTool(name)
+  }
   return (
     <div className="trade">
       <div className="sky">
         <header className="tr-nav">
           <div className="wrap">
             <button className="tr-logo" onClick={() => go('discover')}>
-              <span>
-                <Radar />
-              </span>
-              Sales Radar <b>AI</b>
+              <img src="/tako.png" alt="" />
+              TAKO
             </button>
             {page === 'rooms' && english ? (
               <nav lang="en">
@@ -457,24 +503,22 @@ export function TradeHome() {
               </nav>
             ) : (
               <nav>
-                {tabs.map(([k, t, I]) => (
+                {tabs.map(([k, t]) => (
                   <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
-                    <I />
                     {t}
                   </button>
                 ))}
                 <details ref={toolsMenu}>
                   <summary>
-                    <LayoutGrid />
                     更多工具
                     <ChevronDown />
                   </summary>
                   <div>
-                    {tools.map(([t, r]) => (
-                      <Link key={r} to={'/app/' + r}>
-                        {t}
-                        <ArrowUpRight />
-                      </Link>
+                    {tools.map(([name, Icon]) => (
+                      <button key={name} type="button" onClick={() => openTool(name)}>
+                        <Icon />
+                        {name === 'routes' ? '高级搜索' : toolNames[name]}
+                      </button>
                     ))}
                   </div>
                 </details>
@@ -497,6 +541,10 @@ export function TradeHome() {
               </div>
             ) : (
               <div className="tr-actions">
+                <button className="publish-button" onClick={() => publish(true)}>
+                  <Plus />
+                  发布供需
+                </button>
                 <button aria-label="历史搜索" title="历史搜索" onClick={() => show('history')}>
                   <History />
                 </button>
@@ -504,16 +552,24 @@ export function TradeHome() {
                   <CircleHelp />
                 </button>
                 <i />
-                <Link to="/app/account" title="工作区设置" aria-label="工作区设置">
+                <button
+                  className="settings-trigger"
+                  onClick={() => openTool('account')}
+                  title="工作区设置"
+                  aria-label="工作区设置"
+                >
                   <Settings2 />
-                </Link>
+                </button>
               </div>
             )}
           </div>
         </header>
         {page === 'discover' && (
-          <div className="hero wrap">
-            <Globe />
+          <div className="board-head wrap">
+            <div className="headline">
+              <h1>全球供需广场</h1>
+              <p>找买家、找货源、做撮合</p>
+            </div>
             <div className="hero-copy">
               <div className="roles">
                 {(
@@ -539,15 +595,6 @@ export function TradeHome() {
                   </button>
                 ))}
               </div>
-              <h1>
-                {p.role === 'broker' ? '用产品连接' : '为你的产品找到'}
-                <span>{titles[p.role]}</span>
-              </h1>
-              <p>
-                从产品用途拓展关联行业，发现有公开来源的
-                {p.role === 'seller' ? '潜在买家' : p.role === 'buyer' ? '供应商' : '供需双方'}
-                和平台账号。
-              </p>
               <form
                 className="finder"
                 onSubmit={(e) => {
@@ -560,7 +607,13 @@ export function TradeHome() {
                   ref={input}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="输入产品名称或规格"
+                  placeholder={
+                    p.role === 'buyer'
+                      ? '输入产品，寻找全球供应商'
+                      : p.role === 'seller'
+                        ? '输入产品，寻找全球买家'
+                        : '输入产品，匹配供需双方'
+                  }
                   aria-label="产品名称或规格"
                   required
                   maxLength={100}
@@ -590,28 +643,26 @@ export function TradeHome() {
                   />
                 </div>
                 <button className="launch" type="submit">
-                  开始匹配 <ArrowRight />
+                  找一找
                 </button>
               </form>
               <div className="examples">
-                试试
                 {examples.map((s) => (
                   <button key={s} onClick={() => search(s, p.role)}>
                     {s}
-                    <ArrowUpRight size={13} />
                   </button>
                 ))}
                 {model && (
                   <label
                     className="model-choice"
-                    title="仅在匹配时发送产品名和身份，可能消耗模型额度。关闭后使用本地规则。"
+                    title={model + ' · 扩展行业时会消耗模型额度，关闭后使用本地规则'}
                   >
                     <input
                       type="checkbox"
                       checked={useModel}
                       onChange={(e) => enable(e.target.checked)}
                     />
-                    AI 扩展 · {model}
+                    AI 扩展
                   </label>
                 )}
               </div>
@@ -622,6 +673,9 @@ export function TradeHome() {
       <main className="wrap tr-main">
         {page === 'rooms' ? (
           <Rooms
+            initialTab={
+              first === 'intent' ? 'intent' : first === 'communication' ? 'communication' : 'rooms'
+            }
             en={english}
             role={creating?.role || p.role}
             product={creating?.product || (!sample ? p.product : '')}
@@ -631,234 +685,334 @@ export function TradeHome() {
           />
         ) : (
           <>
-            <div className="tr-between result-title">
-              <div className="tr-row">
-                <h2>
-                  {page === 'saved'
-                    ? '我的收藏'
-                    : p.role === 'broker'
-                      ? '供需线索'
-                      : p.role === 'buyer'
-                        ? '供应线索'
-                        : sample
-                          ? '潜在买家'
-                          : '买家线索'}
-                </h2>
-                <span className="number">{matches.length}</span>
-                {page === 'discover' && (
-                  <div className="subject">
-                    <Package />
-                    {p.product}
-                    {scope ? ' · ' + scope : ''}
-                    {sample ? ' · 示例' : ''}
+            <Gallery
+              mode={page === 'saved' ? 'saved' : sample ? 'home' : 'search'}
+              role={p.role}
+              product={sample ? '' : p.product}
+              publishing={publishing}
+              publish={() => publish(true)}
+              close={() => publish(false)}
+              save={changeSave}
+              saved={isSaved}
+              ask={(pair) => openTool('command', pair)}
+              room={(context) => {
+                create(context)
+                setPage('rooms')
+                window.scrollTo(0, 0)
+              }}
+              search={(s, r) => void search(s, r, { phrase: plan(s, r).term })}
+            />
+            {(page === 'saved' || !sample) && (
+              <>
+                <div className="tr-between result-title">
+                  <div className="tr-row">
+                    <h2>
+                      {page === 'saved'
+                        ? '收藏的企业'
+                        : p.role === 'broker'
+                          ? '供需线索'
+                          : p.role === 'buyer'
+                            ? '供应线索'
+                            : sample
+                              ? '潜在买家'
+                              : '买家线索'}
+                    </h2>
+                    <span className="number">{matches.length}</span>
+                    {page === 'discover' && (
+                      <div className="subject">
+                        <Package />
+                        {p.product}
+                        {scope ? ' · ' + scope : ''}
+                        {sample ? ' · 示例' : ''}
+                      </div>
+                    )}
+                  </div>
+                  {page === 'discover' ? (
+                    <div className="tr-row">
+                      {!sample && (
+                        <button className="text-link" onClick={() => go('discover')}>
+                          返回广场
+                        </button>
+                      )}
+                      {!sample && (
+                        <button
+                          className="tr-btn"
+                          onClick={() => {
+                            setPaneContext(p)
+                            openTool('targets')
+                          }}
+                        >
+                          <Plus />
+                          存为目标
+                        </button>
+                      )}
+                      {!!profiles.length && (
+                        <button className="tr-btn" onClick={() => show('profiles')}>
+                          <UsersRound />
+                          公开账号 {profiles.length}
+                        </button>
+                      )}
+                      {p.role === 'broker' && (
+                        <button className="tr-btn blue" onClick={() => show('introduce')}>
+                          <Workflow />
+                          供需配对
+                        </button>
+                      )}
+                      <button className="tr-btn soft" onClick={reset}>
+                        <Network />
+                        行业路径 <span>{p.routes.length}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button className="tr-btn" onClick={() => go('discover')}>
+                      <Compass />
+                      继续发现
+                    </button>
+                  )}
+                </div>
+                {page === 'discover' && !sample && (
+                  <div className="tr-guide">
+                    <div className="tr-row">
+                      <Network size={17} />
+                      优先核实{p.check}
+                      <span className="fine">
+                        {planning ? '正在扩展行业' : p.model ? 'AI 建议' : '规则推导'} · {p.term}
+                      </span>
+                      <button
+                        className="ask-agent"
+                        onClick={() => {
+                          setPaneContext(p)
+                          openTool('command')
+                        }}
+                      >
+                        <Bot size={15} />问 Agent
+                      </button>
+                    </div>
+                    <div className="tr-row">
+                      <button
+                        aria-pressed={!activeRoute && !selectedPlatform}
+                        onClick={() => search(p.product, p.role, { phrase: p.term })}
+                      >
+                        综合
+                      </button>
+                      {p.routes.map((t) => (
+                        <button
+                          key={t.label}
+                          title={t.why}
+                          aria-pressed={activeRoute === t.label}
+                          onClick={() => search(p.product, p.role, { route: t, phrase: p.term })}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                    {activeRoute && <p>{p.routes.find((x) => x.label === activeRoute)?.why}</p>}
                   </div>
                 )}
-              </div>
-              {page === 'discover' ? (
-                <div className="tr-row">
-                  {!sample && (
-                    <button className="tr-btn" onClick={target}>
-                      <Plus />
-                      存为目标
-                    </button>
-                  )}
-                  {!!profiles.length && (
-                    <button className="tr-btn" onClick={() => show('profiles')}>
-                      <UsersRound />
-                      公开账号 {profiles.length}
-                    </button>
-                  )}
-                  {p.role === 'broker' && (
-                    <button className="tr-btn blue" onClick={() => show('introduce')}>
-                      <Workflow />
-                      供需配对
-                    </button>
-                  )}
-                  <button className="tr-btn soft" onClick={reset}>
-                    <Network />
-                    行业路径 <span>{p.routes.length}</span>
-                  </button>
-                </div>
-              ) : (
-                <button className="tr-btn" onClick={() => go('discover')}>
-                  <Compass />
-                  继续发现
-                </button>
-              )}
-            </div>
-            {page === 'discover' && !sample && (
-              <div className="tr-guide">
-                <div className="tr-row">
-                  <Network size={17} />
-                  优先核实{p.check}
-                  <span className="fine">
-                    {planning ? '正在扩展行业' : p.model ? p.model + ' 建议' : '规则推导'} · {p.term}
-                  </span>
-                </div>
-                <div className="tr-row">
-                  <button
-                    aria-pressed={!activeRoute && !selectedPlatform}
-                    onClick={() => search(p.product, p.role)}
-                  >
-                    综合
-                  </button>
-                  {p.routes.map((t) => (
-                    <button
-                      key={t.label}
-                      title={t.why}
-                      aria-pressed={activeRoute === t.label}
-                      onClick={() => search(p.product, p.role, { route: t, phrase: p.term })}
-                    >
-                      {t.label}
-                      <ArrowUpRight size={13} />
-                    </button>
-                  ))}
-                </div>
-                {activeRoute && <p>{p.routes.find((x) => x.label === activeRoute)?.why}</p>}
-              </div>
-            )}
-            {page === 'discover' && !sample && (
-              <div className="progress">
-                {loading ? <LoaderCircle className="spinning" /> : <Globe2 />}
-                {sources.map((x) => (
-                  <span key={x.key}>
-                    {x.key} ·{' '}
-                    {x.status === '无匹配' && profiles.some((a) => a.label === x.key)
-                      ? '索引未新增'
-                      : x.status}
-                  </span>
-                ))}
-                <button
-                  onClick={() =>
-                    search(p.product, p.role, {
-                      region: scope,
-                      phrase: p.term,
-                      route: p.routes.find((r) => r.label === activeRoute),
-                      network: selectedPlatform,
-                    })
-                  }
-                  disabled={loading}
-                  title="刷新来源"
-                  aria-label="刷新来源"
-                >
-                  <RefreshCw size={14} />
-                </button>
-                <button onClick={() => show('routes')} className="text-link">
-                  调整检索
-                </button>
-              </div>
-            )}
-            {list.some((x) => x.a.deadline) && (
-              <label className="deadline-switch">
-                <input
-                  type="checkbox"
-                  checked={timely}
-                  onChange={(e) => {
-                    onlyTimely(e.target.checked)
-                    filter('')
-                  }}
-                />
-                只看截止日尚未过去的公告（{list.filter((x) => upcoming(x.a)).length}）
-              </label>
-            )}
-            <div className="filters">
-              <div className="filter-tabs">
-                {['', ...sectors].map((s) => (
-                  <button
-                    key={s}
-                    aria-pressed={sector === s}
-                    onClick={() => {
-                      filter(s)
-                      setCount(12)
-                    }}
-                  >
-                    {s || '全部行业'}
-                  </button>
-                ))}
-              </div>
-              <div className="selectors">
-                <SlidersHorizontal size={16} />
-                {(p.role === 'broker' || page === 'saved') && (
-                  <Select
-                    value={side}
-                    set={setSide}
-                    label="全部角色"
-                    items={unique(list.map((x) => sides[x.a.side]))}
-                  />
+                {page === 'discover' && !sample && (
+                  <details className="source-breakdown">
+                    <summary>
+                      {loading ? '检索中' : '来源明细'} ·{' '}
+                      {sources.filter((s) => s.status !== '检索中').length} / {sources.length} 个渠道 ·{' '}
+                      {profiles.length} 个可核对账号
+                    </summary>
+                    <div className="progress">
+                      {loading ? <LoaderCircle className="spinning" /> : <Globe2 />}
+                      {sources.map((x) => (
+                        <button
+                          key={x.key}
+                          disabled={!list.some(({ a }) => profileLabels(a).includes(x.key))}
+                          aria-pressed={platform === x.key}
+                          onClick={() => {
+                            clear()
+                            setPlatform(platform === x.key ? '' : x.key)
+                          }}
+                        >
+                          {x.key} ·{' '}
+                          {x.status === '无匹配' && profiles.some((a) => a.label === x.key)
+                            ? '索引未新增'
+                            : x.status}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() =>
+                          search(p.product, p.role, {
+                            region: scope,
+                            phrase: p.term,
+                            route: p.routes.find((r) => r.label === activeRoute),
+                            network: selectedPlatform,
+                          })
+                        }
+                        disabled={loading}
+                        title="刷新来源"
+                        aria-label="刷新来源"
+                      >
+                        <RefreshCw size={14} />
+                      </button>
+                      <button onClick={reset} className="text-link">
+                        调整检索
+                      </button>
+                    </div>
+                    <p className="fine">
+                      检索范围为公开索引、企业官网列出的账号及公告。未命中不代表没有相关内容。查看原文可能需要登录平台。
+                    </p>
+                  </details>
                 )}
-                <Select
-                  value={country}
-                  set={setCountry}
-                  label="国家/地区"
-                  items={unique(list.map((x) => x.a.country))}
-                />
-                <Select
-                  value={platform}
-                  set={setPlatform}
-                  label="全部平台"
-                  items={unique(list.flatMap((x) => profileLabels(x.a)))}
-                />
-              </div>
-            </div>
-            <div className="results" aria-live="polite">
-              {matches.slice(0, count).map((pair) => (
-                <AccountCard
-                  key={saveId(pair)}
-                  a={pair.a}
-                  saved={isSaved(pair)}
-                  toggle={() => changeSave(pair)}
-                  open={() => select(pair)}
-                  context={
-                    page === 'saved'
-                      ? pair.p.product + ' · ' + roles[pair.p.role]
-                      : p.role === 'broker'
-                        ? sides[pair.a.side]
-                        : undefined
-                  }
-                />
-              ))}
-            </div>
-            {count < matches.length && (
-              <button className="tr-btn more" onClick={() => setCount(count + 12)}>
-                显示更多
-                <ChevronDown />
-              </button>
-            )}
-            {!matches.length && (
-              <div className="blank">
-                <Box />
-                {page === 'saved' && !list.length ? (
-                  <>
-                    <h3>收藏值得跟进的企业</h3>
-                    <p>在企业卡片上点击书签，保存产品、身份和证据。</p>
-                  </>
-                ) : list.length ? (
-                  <>
-                    <h3>没有符合筛选条件的企业</h3>
-                    <button className="tr-btn" onClick={clear}>
-                      清除筛选
-                    </button>
-                  </>
-                ) : loading ? (
-                  <h3>正在查找相关的公开记录…</h3>
-                ) : (
-                  <>
-                    <h3>
-                      {sources.length > 0 && sources.every((x) => x.status === '暂不可用')
-                        ? '本轮来源暂不可用，请稍后再试'
-                        : '没有找到可核对的公开记录'}
-                    </h3>
-                    <p>可以尝试产品英文名、上下游用途或指定平台。没有证据的企业不会列出。</p>
-                    {model && !useModel && (
-                      <p>也可在搜索框下开启 AI 扩展，重新匹配行业和英文关键词。可能消耗模型额度。</p>
+                {list.some((x) => x.a.deadline) && (
+                  <label className="deadline-switch">
+                    <input
+                      type="checkbox"
+                      checked={timely}
+                      onChange={(e) => {
+                        onlyTimely(e.target.checked)
+                        filter('')
+                      }}
+                    />
+                    只看截止日尚未过去的公告（{list.filter((x) => upcoming(x.a)).length}）
+                  </label>
+                )}
+                <div className="filters">
+                  <div className="filter-tabs">
+                    {['', ...sectors].map((s) => (
+                      <button
+                        key={s}
+                        aria-pressed={sector === s}
+                        onClick={() => {
+                          filter(s)
+                          setCount(12)
+                        }}
+                      >
+                        {s || '全部行业'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="selectors">
+                    <Select label="卡片" value={layout} set={setLayout} items={['紧凑列表', '对照表']} />
+                    <Select
+                      label="综合排序"
+                      value={order}
+                      set={sortBy}
+                      items={['最近发布', '先到期', '有公开账号优先']}
+                    />
+                    {(p.role === 'broker' || page === 'saved') && (
+                      <Select
+                        value={side}
+                        set={setSide}
+                        label="全部角色"
+                        items={unique(list.map((x) => sides[x.a.side]))}
+                      />
                     )}
-                    <button className="tr-btn" onClick={reset}>
-                      <Workflow />
-                      探索行业路径
-                    </button>
-                  </>
+                    <Select
+                      value={country}
+                      set={setCountry}
+                      label="国家/地区"
+                      items={unique(list.map((x) => x.a.country))}
+                    />
+                    <Select
+                      value={platform}
+                      set={setPlatform}
+                      label="全部平台"
+                      items={unique(list.flatMap((x) => profileLabels(x.a)))}
+                    />
+                  </div>
+                </div>
+                {layout === '对照表' ? (
+                  <div className="compare">
+                    <table>
+                      <thead>
+                        <tr>
+                          {['主体或标题', '方向', '地区', '证据', '公开账号', '操作'].map((t) => (
+                            <th key={t}>{t}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {matches.slice(0, count).map((pair) => (
+                          <tr key={saveId(pair)}>
+                            <td>
+                              <button className="text-link" onClick={() => select(pair)}>
+                                {pair.a.name}
+                              </button>
+                            </td>
+                            <td>{sides[pair.a.side]}</td>
+                            <td>{pair.a.country || '待核实'}</td>
+                            <td>
+                              {pair.a.provider} {pair.a.published || pair.a.startDate}
+                            </td>
+                            <td>{pair.a.profiles.length}</td>
+                            <td>
+                              <button onClick={() => changeSave(pair)}>
+                                {isSaved(pair) ? '取消收藏' : '收藏'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className={'results ' + (layout ? 'compact' : '')} aria-live="polite">
+                    {matches.slice(0, count).map((pair) => (
+                      <AccountCard
+                        key={saveId(pair)}
+                        a={pair.a}
+                        saved={isSaved(pair)}
+                        toggle={() => changeSave(pair)}
+                        open={() => select(pair)}
+                        context={
+                          page === 'saved'
+                            ? pair.p.product + ' · ' + roles[pair.p.role]
+                            : p.role === 'broker'
+                              ? sides[pair.a.side]
+                              : undefined
+                        }
+                      />
+                    ))}
+                  </div>
                 )}
-              </div>
+                {count < matches.length && (
+                  <button className="tr-btn more" onClick={() => setCount(count + 12)}>
+                    显示更多
+                    <ChevronDown />
+                  </button>
+                )}
+                {!matches.length && (
+                  <div className="blank">
+                    <Box />
+                    {page === 'saved' && !list.length ? (
+                      <>
+                        <h3>收藏值得跟进的企业</h3>
+                        <p>在企业卡片上点击书签，保存产品、身份和证据。</p>
+                      </>
+                    ) : list.length ? (
+                      <>
+                        <h3>没有符合筛选条件的企业</h3>
+                        <button className="tr-btn" onClick={clear}>
+                          清除筛选
+                        </button>
+                      </>
+                    ) : loading ? (
+                      <h3>正在查找相关的公开记录…</h3>
+                    ) : (
+                      <>
+                        <h3>
+                          {sources.length > 0 && sources.every((x) => x.status === '暂不可用')
+                            ? '本轮来源暂不可用，请稍后再试'
+                            : '没有找到可核对的公开记录'}
+                        </h3>
+                        <p>可以尝试产品英文名、上下游用途或指定平台。没有证据的企业不会列出。</p>
+                        {model && !useModel && (
+                          <p>也可在搜索框下开启 AI 扩展，重新匹配行业和英文关键词。可能消耗模型额度。</p>
+                        )}
+                        <button className="tr-btn" onClick={reset}>
+                          <Workflow />
+                          探索行业路径
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
             )}
             <footer>
               {page === 'saved'
@@ -869,6 +1023,36 @@ export function TradeHome() {
           </>
         )}
       </main>
+      <Workbench
+        tool={tool}
+        setTool={setTool}
+        close={() => {
+          setTool('')
+          setFocusLead(undefined)
+          setPaneContext(undefined)
+        }}
+        context={current}
+        region={paneContext ? scope : region}
+        inArea={(a, area) => !area || !a.country || inRegion[area]?.includes(a.country)}
+        regions={Object.keys(regionNames)}
+        defaultTarget={entry.get('targetId') || ''}
+        sample={sample && current === p && !focusLead}
+        model={agent}
+        evidence={
+          focusLead
+            ? [focusLead.a]
+            : current.product === p.product && page === 'discover'
+              ? matches.map((x) => x.a)
+              : shortlist(current)
+        }
+        search={(product, role, area) => {
+          setTool('')
+          setFocusLead(undefined)
+          void search(product, role, { region: area, phrase: plan(product, role).term })
+        }}
+        inspect={(a, context) => select({ a, p: context })}
+        setRegion={setRegion}
+      />
       {dialog === 'profiles' && (
         <PublicAccounts
           profiles={profiles}
@@ -893,9 +1077,11 @@ export function TradeHome() {
         />
       )}
       {dialog === 'routes' && (
-        <Dialog title={p.product + ' · 行业路径'} close={close}>
-          <p className="muted">以下是待验证的应用方向。先核实{p.check}，再选择方向细查。</p>
-          {p.routes.map((t) => (
+        <Dialog title={current.product + ' · 高级搜索'} close={close}>
+          <p className="muted">
+            选择行业路径，或直接调整下方关键词和平台。先核实{current.check}，再选择方向细查。
+          </p>
+          {current.routes.map((t) => (
             <button
               key={t.label}
               className="path-row"
@@ -907,17 +1093,16 @@ export function TradeHome() {
                 <b>{t.label}</b>
                 <p>{t.why}</p>
               </div>
-              <ChevronDown />
+              {angle === t.label && <Check />}
             </button>
           ))}
-          {related(p).length > 0 && (
+          {related(current).length > 0 && (
             <section>
               <h4>沿配套产品继续找</h4>
               <div className="tr-row">
-                {related(p).map((item) => (
-                  <button key={item} className="tr-btn" onClick={() => search(item, p.role)}>
+                {related(current).map((item) => (
+                  <button key={item} className="tr-btn" onClick={() => search(item, current.role)}>
                     {item}
-                    <ArrowUpRight />
                   </button>
                 ))}
               </div>
@@ -930,15 +1115,16 @@ export function TradeHome() {
               <input maxLength={100} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             </label>
             <div className="tr-row">
+              <Select label="全球" value={region} set={setRegion} items={Object.keys(regionNames)} />
               <Select label="所有平台" value={network} set={setNetwork} items={Object.keys(platforms)} />
               <button
                 className="tr-btn blue"
                 disabled={!keyword.trim()}
                 onClick={() =>
-                  search(p.product, p.role, {
+                  search(current.product, current.role, {
                     phrase: keyword,
                     network,
-                    route: p.routes.find((x) => x.label === angle),
+                    route: current.routes.find((x) => x.label === angle),
                   })
                 }
               >
@@ -949,8 +1135,8 @@ export function TradeHome() {
             <p className="fine">
               网页查询 ·{' '}
               {searchPhrase(
-                { ...p, term: keyword },
-                p.routes.find((x) => x.label === angle),
+                { ...current, term: keyword },
+                current.routes.find((x) => x.label === angle),
               )}{' '}
               {regionNames[region]} {network ? 'site:' + platforms[network] : ''}
             </p>
@@ -967,7 +1153,6 @@ export function TradeHome() {
               <button className="room-line" key={s} onClick={() => search(s, p.role)}>
                 <History />
                 {s}
-                <ArrowUpRight />
               </button>
             ))
           ) : (
@@ -999,7 +1184,7 @@ export function TradeHome() {
           <section>
             <h4>企业官网</h4>
             <p>
-              首屏以咖啡生豆展示真实资料。企业卡片引用官网，社交链接来自该站点的公开链接。归属、可用性和业务现状需向对方核实。
+              广场企业卡片引用公开资料，场景图仅为示意。企业卡片引用官网，社交链接来自该站点的公开链接。归属、可用性和业务现状需向对方核实。
             </p>
           </section>
           <section>
@@ -1037,10 +1222,17 @@ export function TradeHome() {
       {selected && (
         <Detail
           {...selected}
+          ask={() => {
+            openTool('command', selected)
+            select(undefined)
+          }}
           saved={isSaved(selected)}
           toggle={() => changeSave(selected)}
           close={() => select(undefined)}
           room={() => {
+            setTool('')
+            setPaneContext(undefined)
+            setFocusLead(undefined)
             create(selected.p)
             select(undefined)
             setPage('rooms')

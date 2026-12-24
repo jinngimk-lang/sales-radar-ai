@@ -50,7 +50,6 @@
   background:
     radial-gradient(ellipse 49% 128% at 82% 105%, #164fc6 0%, #0e317b 34%, transparent 87%),
     linear-gradient(114deg, #060f28, #0c2050 70%, #08193f);
-  overflow: clip;
   position: relative;
 }
 .trade .sky:before {
@@ -71,9 +70,8 @@
   z-index: 4;
   background: #07132f75;
 }
-.trade:has(.tr-rooms) .sky,
-.trade:has(.sky:not(:has(.hero))) .sky {
-  overflow: visible;
+.trade .hero-clip {
+  overflow: clip;
 }
 .trade .tr-nav .wrap,
 .trade .tr-row,
@@ -141,7 +139,7 @@
 .trade .tr-nav nav button,
 .trade .tr-nav summary,
 .trade .tr-actions button,
-.trade .tr-actions a {
+.trade .tr-actions .settings-trigger {
   color: #bfcee9;
   font-size: 14px;
   height: 100%;
@@ -193,26 +191,77 @@
   position: absolute;
   right: 0;
   top: calc(100% - 4px);
-  width: 178px;
+  width: 218px;
+  max-width: 86vw;
+  max-height: calc(100dvh - 118px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dfe7f3;
   background: white;
   padding: 7px;
   border-radius: 14px;
-  box-shadow: 0 10px 38px #030f3633;
+  box-shadow:
+    0 16px 40px #030f3624,
+    0 3px 8px #161d3012;
   color: #253653;
 }
-.trade .tr-nav details a {
+.trade .tr-nav nav details > div button {
   display: flex;
-  justify-content: space-between;
-  padding: 10px 12px;
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px;
+  color: #1b3157;
   border-radius: 8px;
+  font-size: 14px;
 }
-.trade .tr-nav details a:hover {
-  background: #eef3ff;
+.trade .tr-nav details > div button svg {
+  color: #436cb6;
+  width: 18px;
+  height: 18px;
+}
+.trade .tr-nav nav details > div button:hover,
+.trade .tr-nav nav details > div button:focus-visible {
+  background: #edf4ff;
+  color: #1c4dc7;
+}
+.trade .tr-nav details[open] summary {
+  color: #fff;
+}
+.trade .tr-nav details[open] summary svg {
+  transform: rotate(180deg);
+}
+.trade .nav-symbol {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  background-image: url(/radar-navigation.png);
+  background-repeat: no-repeat;
+  background-size: 200% 200%;
+  opacity: 0.88;
+}
+.trade [aria-current] .nav-symbol,
+.trade button:hover .nav-symbol {
+  opacity: 1;
+}
+.trade .symbol-discover {
+  background-position: 0 0;
+}
+.trade .symbol-saved {
+  background-position: 100% 0;
+}
+.trade .symbol-rooms {
+  background-position: 0 100%;
+}
+.trade .symbol-tools {
+  background-position: 100% 100%;
 }
 .trade .tr-actions {
   gap: 21px;
 }
-.trade .tr-actions a {
+.trade .tr-actions .settings-trigger {
   padding: 9px;
   background: #ffffff10;
   border: 1px solid #ffffff30;
@@ -1139,8 +1188,7 @@ body:has(.trade-modal[open]) {
   .trade .tr-actions {
     gap: 12px;
   }
-  .trade .tr-actions i,
-  .trade .tr-nav nav svg:first-child {
+  .trade .tr-actions i {
     display: none;
   }
   .trade .filters {
@@ -1207,7 +1255,7 @@ body:has(.trade-modal[open]) {
   .trade .tr-actions {
     gap: 16px;
   }
-  .trade .tr-actions a {
+  .trade .tr-actions .settings-trigger {
     padding: 6px;
   }
   .trade .wrap {
@@ -1412,5 +1460,56 @@ body:has(.trade-modal[open]) {
   .trade .filter-tabs button {
     padding: 6px 7px;
     font-size: 12px;
+  }
+}
+.trade .tr-nav .tr-actions .settings-trigger {
+  height: auto;
+}
+.trade .tr-guide button.ask-agent {
+  margin-left: auto;
+}
+@media (max-width: 970px) {
+  .trade .tr-nav nav {
+    gap: 14px;
+    margin-right: 0;
+  }
+  .trade .tr-nav nav button,
+  .trade .tr-nav summary {
+    gap: 4px;
+  }
+  .trade .nav-symbol {
+    width: 22px;
+    height: 22px;
+  }
+}
+@media (max-width: 740px) {
+  .trade .tr-nav nav {
+    gap: 0;
+  }
+  .trade .nav-symbol {
+    width: 20px;
+    height: 20px;
+  }
+  .trade .tr-nav nav button,
+  .trade .tr-nav summary {
+    gap: 3px;
+    font-size: 13px;
+  }
+  .trade .tr-nav summary svg:last-child {
+    width: 11px;
+  }
+  .trade .tr-guide button.ask-agent {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 365px) {
+  .trade .nav-symbol {
+    width: 17px;
+    height: 17px;
+  }
+  .trade .tr-nav nav button,
+  .trade .tr-nav summary {
+    font-size: 12px;
+    gap: 1px;
   }
 }

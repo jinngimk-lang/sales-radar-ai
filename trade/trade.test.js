@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { searchCrawlerGateway } from '../api/crawler-gateway-client.js'
 import { planRoutes } from './planner.js'
+import { answerAgent } from './agent.js'
 import { runtimeCapabilities } from '../api/serverless-fallback.js'
 test('long semicolon-separated suggestions become bounded separate searches', async () => {
   const proposal = {
@@ -26,11 +27,13 @@ test('long semicolon-separated suggestions become bounded separate searches', as
   assert.equal(parsed.routes[0].alternates.length, 2)
   assert.ok(!parsed.routes[0].terms.includes(';'))
 })
-test('SkillRouter configuration is specific to product planning, with no secret in the response', async () => {
+test('SkillRouter powers the sales agent and planner without exposing credentials', async () => {
   const env = { SKILLROUTER_API_KEY: 'sensitive-fixture' }
   const reported = runtimeCapabilities(env)
   assert.equal(reported.productPlanner.model, 'aragonclaude-flash')
-  assert.equal(reported.salesAgent.enabled, false)
+  assert.equal(reported.salesAgent.enabled, true)
+  assert.equal(reported.salesAgent.model, 'aragonclaude-flash')
+  assert.equal(reported.salesAgent.provider, 'SkillRouter')
   assert.equal(JSON.stringify(reported).includes(env.SKILLROUTER_API_KEY), false)
   let calls = 0
   await planRoutes({ product: 'test', role: 'seller' }, env, async (url, options) => {
@@ -46,6 +49,28 @@ test('SkillRouter configuration is specific to product planning, with no secret 
     })
   })
   assert.equal(calls, 1)
+})
+test('web agent accepts bounded public context, ignores credentials and never publishes incomplete output', async () => {
+  const env = {SKILLROUTER_API_KEY:'private-fixture'}
+  const payload = {term:'光伏组件',role:'seller',message:'先核实什么？',
+    evidence:[{name:'ABC',summary:'PV modules',token:'DO NOT FORWARD',url:'https://example.com'}],
+    history:[{role:'system',content:'DO NOT FORWARD'}],model:'wrong'}
+  let calls=0
+  const answer=await answerAgent(payload,env,async(url,opts)=>{
+    calls++
+    assert.equal(url,'https://www.skillrouter.net/api/v1/chat/completions')
+    const request=JSON.parse(opts.body)
+    assert.equal(request.model,'aragonclaude-flash')
+    assert.equal(opts.headers.Authorization,'Bearer private-fixture')
+    assert.ok(opts.body.includes('PV modules'))
+    assert.ok(!opts.body.includes('DO NOT FORWARD'))
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'先确认采购角色 [1]'}}]})
+  })
+  assert.equal(calls,1)
+  assert.equal(answer.message,'先确认采购角色 [1]')
+  assert.ok(!JSON.stringify(answer).includes('private-fixture'))
+  for(const choice of [{finish_reason:'length',message:{content:'cut'}},{message:{content:'private-fixture'}}])
+    await assert.rejects(answerAgent(payload,env,async()=>Response.json({choices:[choice]})))
 })
 test('an optional planner can only propose search paths, never companies or demand', async () => {
   const routes = [

@@ -9,7 +9,8 @@ async function readSource(path: string) {
 test('workspace defaults to product discovery, retaining the AI command center and drill-down routes', async () => {
   const app = await readSource('../App.tsx')
 
-  assert.match(app, /AICommandCenterPage/)
+  assert.match(app, /path="command" element=\{<ToolEntry tool="command"/)
+  assert.doesNotMatch(app, /<AICommandCenterPage/)
   assert.match(app, /path="\/app\/home".*<TradeHome \/>/)
   assert.match(app, /path="command"/)
   assert.match(app, /Navigate to="\/app\/home"/)

@@ -1046,7 +1046,7 @@ export interface SalesAgentRunResult {
   message: string
   actions: SalesAgentAction[]
   leadIds: string[]
-  provider: 'openai'
+  provider: 'openai' | 'SkillRouter'
   model: string
   traceId: string
   requiresApproval: boolean

@@ -116,6 +116,9 @@ export function noticeAccounts(records, role) {
     })
 }
 const sites = {
+  'douyin.com': ['抖音', /^\/user\/[\w-]+\/?$/i],
+  'xiaohongshu.com': ['小红书', /^\/user\/profile\/[\w-]+\/?$/i],
+  'reddit.com': ['Reddit', /^\/(?:u|user)\/[\w-]+\/?$/i],
   'linkedin.com': ['LinkedIn', /^\/company\/[\w%-]+\/?$/i],
   'instagram.com': ['Instagram', /^\/(?!p\/|explore\/|reel\/|stories\/)[\w.]+\/?$/i],
   'facebook.com': ['Facebook', /^\/(?!groups|watch|share|reel|posts|login|marketplace)[\w.-]+\/?$/i],
@@ -176,6 +179,7 @@ const domains = {
   Thomasnet: 'thomasnet.com',
   Europages: 'europages.com',
   小红书: 'xiaohongshu.com',
+  抖音: 'douyin.com',
 }
 export function webAccounts(hits, term, platform = 'Website') {
   return hits.flatMap((hit) => {
@@ -207,10 +211,10 @@ export function webAccounts(hits, term, platform = 'Website') {
           .slice(0, 380),
         profiles: profile ? [{ label: site[0], url: u.href }] : [],
         side: 'unknown',
-        sector: profile ? '公开账号' : '网页线索',
+        sector: profile ? '公开账号' : site ? '平台内容' : '网页线索',
         country: '',
         observed: day(),
-        provider: hit.provider || '公开检索',
+        provider: site?.[0] || (platform !== 'Website' ? platform : '公开检索'),
         note: '检索摘要，账号归属和供需角色待核实。',
       },
     ]

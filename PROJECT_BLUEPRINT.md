@@ -317,3 +317,6 @@ Dedicated room membership grants admit at most one member per role. A room can r
 Normal reversible, evidence-backed repository work may proceed autonomously within connected permissions: research, branches, files, tests, PRs, CI/reverification, documentation and deployment coordination. Destructive/irreversible operations, secrets/credential changes, paid-plan changes, legal commitments and sensitive external publication remain separately gated.
 
 Repository-specific owner-local verification and explicit default-branch approval requirements in `PROJECT_WORKFLOW.md` remain authoritative for this delivery.
+
+## TAKO product update
+The public React surface joins discovery, first-party posts, explicit inquiries, shared terms and revocable interest. The Python service controls public media, inquiry acceptance, private seats and model usage. Startup views include labeled creative templates and editorial source cards. Uploaded views stay separate from composites. New concepts show no fabricated engagement or purchases. Browser-held management credentials do not constitute cross-device identity. Before wider promotion, review rights on editorial concepts, identity recovery, moderation, and media storage capacity.

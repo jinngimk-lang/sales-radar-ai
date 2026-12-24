@@ -13,6 +13,7 @@ export interface CommercialTarget {
   name: string
   product: string
   industry: string | null
+  area?: string
   region: Region | null
   customerType: CustomerType | null
   goal: CommercialGoal
@@ -27,6 +28,7 @@ export interface CommercialTargetInput {
   name: string
   product: string
   industry?: string | null
+  area?: string
   region?: Region | null
   customerType?: CustomerType | null
   goal: CommercialGoal
@@ -104,6 +106,7 @@ export async function createCommercialTarget(
     name,
     product,
     industry: normalizeOptionalString(input.industry),
+    ...(input.area ? {area:input.area} : {}),
     region: input.region ?? null,
     customerType: input.customerType ?? null,
     goal: input.goal,
@@ -140,6 +143,7 @@ export async function updateCommercialTarget(
       input.industry === undefined
         ? current.industry
         : normalizeOptionalString(input.industry),
+    ...(input.area !== undefined ? {area:input.area} : {}),
     region: input.region === undefined ? current.region : input.region,
     customerType:
       input.customerType === undefined
@@ -236,6 +240,7 @@ function isCommercialTarget(value: unknown): value is CommercialTarget {
     typeof item.name === 'string' &&
     typeof item.product === 'string' &&
     isNullableString(item.industry) &&
+    (item.area === undefined || typeof item.area === "string") &&
     (item.region === null ||
       (typeof item.region === 'string' && REGIONS.has(item.region as Region))) &&
     (item.customerType === null ||

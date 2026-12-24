@@ -7,6 +7,7 @@ import path from 'path'
 function tradePlugin(): Plugin {
   const moduleUrl = pathToFileURL(path.resolve('trade/handler.js')).href
   const install = ({ middlewares }: { middlewares: Connect.Server }) => {
+    if(process.env.RADAR_PYTHON_URL)return
     middlewares.use('/api/trade', async (req, res) => {
       res.setHeader('Content-Type', 'application/json')
       res.setHeader('Cache-Control', 'no-store')
@@ -88,7 +89,7 @@ function tradePlugin(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const proxyTarget = env.DEV_API_PROXY_TARGET?.trim() || 'http://localhost:8787'
+  const proxyTarget = process.env.RADAR_PYTHON_URL || env.DEV_API_PROXY_TARGET?.trim() || 'http://localhost:8787'
   const apiProxy = {
     '/api': {
       target: proxyTarget,

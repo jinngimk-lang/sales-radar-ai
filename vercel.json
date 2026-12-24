@@ -5,6 +5,38 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/evidence/web",
+      "destination": "/api/backend-proxy?path=trade/web"
+    },
+    {
+      "source": "/api/evidence/ted",
+      "destination": "/api/backend-proxy?path=trade/ted"
+    },
+    {
+      "source": "/api/evidence/bank",
+      "destination": "/api/backend-proxy?path=trade/bank"
+    },
+    {
+      "source": "/api/evidence/federal",
+      "destination": "/api/backend-proxy?path=trade/federal"
+    },
+    {
+      "source": "/api/evidence/market",
+      "destination": "/api/backend-proxy?path=market-signals/scan"
+    },
+    {
+      "source": "/api/trade/:op",
+      "destination": "/api/radar?operation=:op"
+    },
+    {
+      "source": "/api/assistant/agent",
+      "destination": "/api/radar?operation=agent"
+    },
+    {
+      "source": "/api/market-signals/scan",
+      "destination": "/api/radar?operation=market"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/backend-proxy?path=:path*"
     },
@@ -12,5 +44,11 @@
       "source": "/:path*",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/radar.py": {
+      "maxDuration": 100,
+      "includeFiles": "radar_api/**"
+    }
+  }
 }

@@ -1,5 +1,7 @@
+import { gallery, type Inquiry } from './publishing'
+import { getCachedCommunicationSessions } from '../../services/communication-candidate-cache'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, ChevronRight, MessagesSquare, Plus, Send, UserPlus } from 'lucide-react'
+import { ArrowLeft, Check, MessagesSquare, Plus, Send, UserPlus } from 'lucide-react'
 import { api, CopyButton, read, write } from './components'
 import { Role, roles as zh } from './planner'
 
@@ -15,6 +17,7 @@ interface State extends Access {
   editor?: Role
   agreed: Role[]
   pending: Role[]
+  intent?: Partial<Record<Role, number>>
 }
 const keys = Object.keys(zh) as Role[]
 const englishRoles = { seller: 'Seller', buyer: 'Buyer', broker: 'Intermediary' }
@@ -34,7 +37,9 @@ function problem(err: unknown) {
     ? err.message
     : '暂时无法连接，请稍后重试'
 }
+type Section = 'rooms' | 'communication' | 'intent'
 export function Rooms({
+  initialTab,
   en,
   role,
   product,
@@ -42,6 +47,7 @@ export function Rooms({
   creating = false,
   leave,
 }: {
+  initialTab: Section
   en: boolean
   role: Role
   product: string
@@ -51,7 +57,84 @@ export function Rooms({
 }) {
   const roles = en ? englishRoles : zh
   const [recents, setRecents] = useState(() => read<Access[]>('rooms', []))
+  const [previous] = useState(() =>
+    getCachedCommunicationSessions().filter(
+      (x) => x.customerName && /^https?:\/\//i.test(x.sourceUrl || ''),
+    ),
+  )
   const [active, setActive] = useState<Access>()
+  const [tab, switchTab] = useState<Section>(initialTab)
+  const [records, setRecords] = useState<{ access: Access; state?: State }[]>([])
+  const [loading, load] = useState(false)
+  const [batch, more] = useState(1)
+  const [inbox, setInbox] = useState<Inquiry[]>([])
+  const [issue, setIssue] = useState('')
+  const [revision, refresh] = useState(0)
+  useEffect(() => {
+    if (active || invite || !read('publisher', '')) return
+    let live = true
+    gallery<{ items: Inquiry[] }>('inbox')
+      .then(({ items }) => {
+        if (!live) return
+        setIssue('')
+        setInbox(items)
+        const next = read<Access[]>('rooms', [])
+        const added = items.flatMap((i) =>
+          i.room && i.token && !next.some((x) => x.id === i.room)
+            ? [{ id: i.room, product: i.product, token: i.token, role: i.role }]
+            : [],
+        )
+        if (added.length) {
+          const rows = [...added, ...next]
+          write('rooms', rows)
+          setRecents(rows)
+        }
+      })
+      .catch(() => {
+        if (live) setIssue(en ? 'Could not sync.' : '无法同步站内询问，请刷新重试')
+      })
+    return () => {
+      live = false
+    }
+  }, [active, revision, invite, en])
+  async function respond(action: string, id: string) {
+    setBusy(true)
+    try {
+      await gallery(action, { id })
+      refresh((v) => v + 1)
+    } catch (e) {
+      setIssue(problem(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (tab === 'rooms' || active || invite) return
+    let live = true
+    load(true)
+    const part = recents.slice((batch - 1) * 10, batch * 10)
+    Promise.all(
+      part.map(async (access) => {
+        try {
+          const state = await api<State>('rooms', { id: access.id, token: access.token, action: 'read' })
+          return { access, state }
+        } catch {
+          return { access, state: undefined }
+        }
+      }),
+    ).then((rows) => {
+      if (live) {
+        setRecords(rows)
+        load(false)
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [tab, active, recents, batch, revision, invite])
+  const visible = records.filter(
+    ({ state }) => state && (tab === 'communication' || (state.intent?.buyer && state.intent.seller)),
+  )
   const [form, show] = useState(creating || !!invite)
   const [name, setName] = useState('')
   const [current, setRole] = useState(role)
@@ -211,29 +294,213 @@ export function Rooms({
         </form>
       ) : (
         <>
-          <p className="muted">
-            {en
-              ? 'Your room access is stored in this browser. Clearing site data removes your access.'
-              : '本浏览器保存的成员入口。分享邀请后，对方可在同一服务上加入。'}
-          </p>
-          {!recents.length && (
-            <div className="blank">
-              <MessagesSquare />
-              <h3>{en ? 'No discussions yet' : '还没有洽谈'}</h3>
-              <p>
+          <div className="wb-tabs room-tabs">
+            {(
+              [
+                ['rooms', en ? 'All rooms' : '全部洽谈'],
+                ['communication', en ? 'Messages' : '沟通记录'],
+                ['intent', en ? 'Mutual interest' : '已核实意向'],
+              ] as const
+            ).map(([k, t]) => (
+              <button
+                key={k}
+                aria-pressed={tab === k}
+                onClick={() => {
+                  switchTab(k)
+                  more(1)
+                  refresh((n) => n + 1)
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {tab === 'rooms' ? (
+            <>
+              <p className="muted">
                 {en
-                  ? 'Invite a buyer, seller or intermediary to review requirements together.'
-                  : '创建一个房间，邀请买家、卖家或中间商共同核对需求。'}
+                  ? 'Your room access is stored in this browser. Clearing site data removes your access.'
+                  : '本浏览器保存的成员入口。分享邀请后，对方可在同一服务上加入。'}
               </p>
-            </div>
+              {read('publisher', '') && (
+                <>
+                  <div className="tr-between">
+                    <h3>{en ? 'Post inquiries' : '广场询问'}</h3>
+                    <button className="text-link" onClick={() => refresh((n) => n + 1)}>
+                      {en ? 'Refresh' : '刷新询问'}
+                    </button>
+                  </div>
+                  {issue && <p role="alert">{issue}</p>}
+                  {inbox
+                    .filter((x) => !x.room)
+                    .map((x) => (
+                      <div className="panel" key={x.id}>
+                        <b>
+                          {x.title} · {x.incoming ? (en ? 'From ' : '来自 ') : en ? 'To ' : '发给 '}
+                          {x.name}
+                        </b>
+                        <p style={{ overflowWrap: 'anywhere' }}>{x.text}</p>
+                        {x.incoming ? (
+                          <div className="tr-row">
+                            <button
+                              className="tr-btn blue"
+                              disabled={busy}
+                              onClick={() => respond('accept', x.id)}
+                            >
+                              {en ? 'Accept' : '接受洽谈'}
+                            </button>
+                            <button
+                              className="tr-btn"
+                              disabled={busy}
+                              onClick={() => respond('dismiss', x.id)}
+                            >
+                              {en ? 'Decline' : '婉拒'}
+                            </button>
+                          </div>
+                        ) : (
+                          <small>{en ? 'Awaiting reply' : '等待发布者接受'}</small>
+                        )}
+                      </div>
+                    ))}
+                  {!inbox.some((x) => !x.room) && (
+                    <p className="fine">{en ? 'No pending inquiries' : '暂无待处理的询问'}</p>
+                  )}
+                </>
+              )}
+              {!recents.length && !inbox.some((x) => !x.room) && (
+                <div className="blank">
+                  <MessagesSquare />
+                  <h3>{en ? 'No discussions yet' : '还没有洽谈'}</h3>
+                  <p>
+                    {en
+                      ? 'Invite a buyer, seller or intermediary to review requirements together.'
+                      : '创建一个房间，邀请买家、卖家或中间商共同核对需求。'}
+                  </p>
+                </div>
+              )}
+              {recents.map((a) => (
+                <button className="room-line" key={a.token} onClick={() => setActive(a)}>
+                  <MessagesSquare />
+                  {a.product} · {roles[a.role]}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <p className="muted">
+                {tab === 'communication'
+                  ? en
+                    ? 'Messages in rooms you have joined.'
+                    : '仅展示你已加入的洽谈室内的消息。外部草稿和收藏不会记为已发送。'
+                  : en
+                    ? 'Both buyer and seller must confirm interest in the same version.'
+                    : '仅展示买卖双方对同一版要点明确表达合作意向的记录。成员身份自填，不等同于企业认证或成交。'}
+              </p>
+              {tab === 'communication' && !!previous.length && (
+                <details className="panel">
+                  <summary>
+                    {en ? 'Previous research, no messages sent' : '旧版待核实线索，未计入消息'} ·{' '}
+                    {previous.length}
+                  </summary>
+                  {previous.map((x) => (
+                    <a
+                      key={x.id}
+                      className="room-line"
+                      href={x.sourceUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {x.customerName} · {x.platform}
+                    </a>
+                  ))}
+                </details>
+              )}
+              {loading ? (
+                <p>{en ? 'Loading…' : '正在同步…'}</p>
+              ) : (
+                <>
+                  {records.some((r) => !r.state) && (
+                    <p role="alert">
+                      {en ? 'Some rooms could not be loaded.' : '部分洽谈暂时无法同步。'}{' '}
+                      <button className="text-link" onClick={() => refresh((n) => n + 1)}>
+                        {en ? 'Retry' : '重试'}
+                      </button>
+                    </p>
+                  )}
+                  {!visible.length && (
+                    <div className="blank">
+                      <MessagesSquare />
+                      <h3>
+                        {tab === 'intent'
+                          ? en
+                            ? 'No mutual confirmations yet'
+                            : '尚无双方确认的意向'
+                          : en
+                            ? 'No discussions yet'
+                            : '暂无沟通记录'}
+                      </h3>
+                      <p>
+                        {en
+                          ? 'Open a room to share terms and confirm interest.'
+                          : '先在洽谈室分享交易要点。买方和卖方核对同一版后，可分别确认合作意向。'}
+                      </p>
+                      <button className="tr-btn" onClick={() => switchTab('rooms')}>
+                        {en ? 'View discussions' : '查看全部洽谈'}
+                      </button>
+                    </div>
+                  )}
+                  {visible.map(({ access, state: r }) => {
+                    if (!r) return null
+                    const last = r.messages[r.messages.length - 1]
+                    return (
+                      <button
+                        className="room-line summary-row"
+                        key={access.id}
+                        onClick={() => setActive(access)}
+                      >
+                        <strong>
+                          {r.product} · {roles[r.role]}
+                        </strong>
+                        {tab === 'intent' ? (
+                          <>
+                            <span>
+                              {en ? 'Version ' : '第 '}
+                              {r.revision}
+                              {en ? '' : ' 版'} ·{' '}
+                              {new Date(Math.max(r.intent!.buyer!, r.intent!.seller!)).toLocaleString()}
+                            </span>
+                            <span>{r.terms.slice(0, 110)}</span>
+                          </>
+                        ) : last ? (
+                          <span>
+                            {roles[last.role]} · {new Date(last.at).toLocaleString()} ·{' '}
+                            {last.text.slice(0, 130)}
+                          </span>
+                        ) : (
+                          <span>{en ? 'No messages yet' : '暂未发言'}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                  {recents.length > 10 && (
+                    <div className="tr-row">
+                      <button className="tr-btn" disabled={batch === 1} onClick={() => more(batch - 1)}>
+                        {en ? 'Previous' : '上一页'}
+                      </button>
+                      {batch}
+                      <button
+                        className="tr-btn"
+                        disabled={batch * 10 >= recents.length}
+                        onClick={() => more(batch + 1)}
+                      >
+                        {en ? 'Next' : '下一页'}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
           )}
-          {recents.map((a) => (
-            <button className="room-line" key={a.token} onClick={() => setActive(a)}>
-              <MessagesSquare />
-              {a.product} · {roles[a.role]}
-              <ChevronRight />
-            </button>
-          ))}
         </>
       )}
     </div>
@@ -547,6 +814,25 @@ function Thread({ access, exit, en }: { access: Access; exit: () => void; en: bo
                         {en ? 'Confirm this version' : '确认本版'}
                       </button>
                     )}
+                    {!!room.terms && room.role !== 'broker' && room.agreed.includes(room.role) && (
+                      <button
+                        className="tr-btn soft"
+                        disabled={busy}
+                        onClick={() =>
+                          run(room.intent?.[room.role] ? 'withdraw' : 'intent', {
+                            revision: room.revision,
+                          })
+                        }
+                      >
+                        {room.intent?.[room.role]
+                          ? en
+                            ? 'Withdraw interest'
+                            : '撤回意向'
+                          : en
+                            ? 'Confirm interest'
+                            : '确认合作意向'}
+                      </button>
+                    )}
                     {room.terms && (
                       <CopyButton
                         en={en}
@@ -566,6 +852,17 @@ function Thread({ access, exit, en }: { access: Access; exit: () => void; en: bo
                     )}
                   </div>
                 </>
+              )}
+              {room.terms && (
+                <p className="interest-line">
+                  {room.intent?.seller && room.intent?.buyer
+                    ? en
+                      ? 'Both parties confirmed interest'
+                      : '买卖双方已确认本版合作意向'
+                    : en
+                      ? 'Interest must be confirmed separately by buyer and seller.'
+                      : '买卖双方核对本版后，需分别确认合作意向。修改要点后重新确认。'}
+                </p>
               )}
               <p className="fine">
                 {en

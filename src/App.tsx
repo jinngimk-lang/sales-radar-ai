@@ -1,34 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
 
 const TradeHome = lazy(() => import('@/features/trade/TradeHome').then(m => ({ default:m.TradeHome })))
 
-const AICommandCenterPage = lazy(() =>
-  import('@/pages/AICommandCenterPage').then((module) => ({
-    default: module.AICommandCenterPage,
-  })),
-)
-const CommercialTargetsPage = lazy(() =>
-  import('@/pages/CommercialTargetsPage').then((module) => ({
-    default: module.CommercialTargetsPage,
-  })),
-)
-const CommunicationWorkspacePage = lazy(() =>
-  import('@/pages/CommunicationWorkspacePage').then((module) => ({
-    default: module.CommunicationWorkspacePage,
-  })),
-)
-const VerifiedIntentPage = lazy(() =>
-  import('@/pages/VerifiedIntentPage').then((module) => ({
-    default: module.VerifiedIntentPage,
-  })),
-)
-const TargetAwareDiscoverPage = lazy(() =>
-  import('@/pages/TargetAwareDiscoverPage').then((module) => ({
-    default: module.TargetAwareDiscoverPage,
-  })),
-)
 const CustomerDetailPage = lazy(() =>
   import('@/pages/CustomerDetailPage').then((module) => ({
     default: module.CustomerDetailPage,
@@ -44,16 +19,12 @@ const CompanyResearchWorkspacePage = lazy(() =>
     default: module.CompanyResearchWorkspacePage,
   })),
 )
-const MarketIntelligenceWorkspacePage = lazy(() =>
-  import('@/pages/MarketIntelligenceWorkspacePage').then((module) => ({
-    default: module.MarketIntelligenceWorkspacePage,
-  })),
-)
-const AccountPage = lazy(() =>
-  import('@/pages/AccountPage').then((module) => ({
-    default: module.AccountPage,
-  })),
-)
+function ToolEntry({tool}:{tool:string}) {
+  const location=useLocation()
+  const params=new URLSearchParams(location.search)
+  params.set('tool',tool)
+  return <Navigate to={'/app/home?'+params.toString()} replace/>
+}
 
 export default function App() {
   return (
@@ -61,59 +32,19 @@ export default function App() {
       <Route path="/" element={<Navigate to="/app/home" replace />} />
 
       <Route path="/app/home" element={<Suspense fallback={<PageFallback />}><TradeHome /></Suspense>} />
-      <Route path="/app" element={<AppLayout />}>
+      <Route path="/app">
         <Route index element={<Navigate to="/app/home" replace />} />
-        <Route
-          path="command"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <AICommandCenterPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="targets"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <CommercialTargetsPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="market"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <MarketIntelligenceWorkspacePage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="communication"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <CommunicationWorkspacePage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="intent"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <VerifiedIntentPage />
-            </Suspense>
-          }
-        />
-        <Route path="assistant" element={<Navigate to="/app/home" replace />} />
-        <Route path="dashboard" element={<Navigate to="/app/market" replace />} />
-
-        <Route
-          path="discover"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <TargetAwareDiscoverPage />
-            </Suspense>
-          }
-        />
+        <Route path="command" element={<ToolEntry tool="command" />} />
+        <Route path="assistant" element={<ToolEntry tool="command" />} />
+        <Route path="targets" element={<ToolEntry tool="targets" />} />
+        <Route path="market" element={<ToolEntry tool="market" />} />
+        <Route path="dashboard" element={<ToolEntry tool="market" />} />
+        <Route path="communication" element={<ToolEntry tool="communication" />} />
+        <Route path="intent" element={<ToolEntry tool="intent" />} />
+        <Route path="discover" element={<ToolEntry tool="routes" />} />
+        <Route path="account" element={<ToolEntry tool="account" />} />
+        <Route path="revenue" element={<Navigate to="/app/market" replace />} />
+        <Route element={<AppLayout />}>
         <Route
           path="opportunities/:id"
           element={
@@ -138,17 +69,8 @@ export default function App() {
             </Suspense>
           }
         />
-        <Route path="revenue" element={<Navigate to="/app/market" replace />} />
-        <Route
-          path="account"
-          element={
-            <Suspense fallback={<PageFallback />}>
-              <AccountPage />
-            </Suspense>
-          }
-        />
+        </Route>
       </Route>
-
       <Route path="*" element={<Navigate to="/app/home" replace />} />
     </Routes>
   )

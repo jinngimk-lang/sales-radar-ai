@@ -1,5 +1,6 @@
 import { crawlerSearchRuntime } from './crawler-gateway-client.js'
 import { plannerCapability } from '../trade/planner.js'
+import { agentCapability } from '../trade/agent.js'
 
 const TASK_PREFIX = 'sf1_'
 const TASK_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -167,14 +168,7 @@ export function runtimeCapabilities(env = process.env) {
       model: null,
       reason: 'full_backend_required',
     },
-    salesAgent: {
-      enabled: false,
-      provider: null,
-      model: null,
-      reason: 'missing_api_key',
-      models: [],
-      verification: null,
-    },
+    salesAgent: agentCapability(env),
     agentRuntime: {
       provider,
       enabled: crawlerEnabled,

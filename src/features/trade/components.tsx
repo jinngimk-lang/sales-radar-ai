@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, ReactNode } from 'react'
 import {
-  ArrowUpRight,
   Bookmark,
   Building2,
   Check,
-  ChevronRight,
   Copy,
-  ExternalLink,
   Facebook,
   Globe2,
   Instagram,
@@ -127,12 +124,7 @@ export function Profile({ label, url, full = false }: { label: string; url: stri
       <i data-platform={label}>
         {label === 'TikTok' ? '♪' : label === 'X' ? '𝕏' : <I size={15} strokeWidth={2.25} />}
       </i>
-      {full && (
-        <>
-          {label}
-          <ExternalLink size={12} />
-        </>
-      )}
+      {full && <>{label}</>}
     </a>
   )
 }
@@ -214,32 +206,31 @@ export function AccountCard({
                 ? a.provider + ' · 起始 ' + a.startDate
                 : a.published
                   ? a.provider + ' · ' + a.published
-                  : '待核实'}
+                  : a.provider + ' · 待核实'}
             </span>
           )}
         </div>
         <button className="details" onClick={open}>
           查看详情
-          <ChevronRight size={15} />
         </button>
       </div>
     </article>
   )
 }
-export function Detail({
+export function DetailBody({
   a,
   saved,
   toggle,
   p,
-  close,
   room,
   explore,
-}: { p: Plan; close: () => void; room: () => void; explore: () => void } & CardProps) {
+  ask,
+}: { ask: () => void; p: Plan; close: () => void; room: () => void; explore: () => void } & CardProps) {
   const [en, setEn] = useState(true)
   const [text, setText] = useState(() => draft(a, p, true))
   const match = p.routes.find((x) => x.label === a.sector)
   return (
-    <Dialog title="来源与联系" close={close}>
+    <>
       <AccountHeading {...{ a, saved, toggle }} />
       <section>
         <h4>
@@ -258,7 +249,6 @@ export function Detail({
         )}
         <a className="text-link" href={a.url} target="_blank" rel="noreferrer">
           查看原文 · {new URL(a.url).hostname}
-          <ArrowUpRight size={15} />
         </a>
       </section>
       <section>
@@ -269,9 +259,14 @@ export function Detail({
           {match?.why || a.note || '建议先向对方核实业务范围。'} {match && a.note}
         </p>
         <p className="muted">需要确认{p.check}。当前采购意向未知。</p>
-        <button className="text-link" onClick={explore}>
-          查找同领域企业 <ChevronRight size={15} />
-        </button>
+        <div className="tr-row">
+          <button className="text-link" onClick={explore}>
+            查找同领域企业
+          </button>
+          <button className="text-link" onClick={ask}>
+            让 Agent 分析
+          </button>
+        </div>
       </section>
       {!!a.profiles.length && (
         <section>
@@ -311,6 +306,13 @@ export function Detail({
           </button>
         </div>
       </section>
+    </>
+  )
+}
+export function Detail(props: Parameters<typeof DetailBody>[0]) {
+  return (
+    <Dialog title="来源与联系" close={props.close}>
+      <DetailBody {...props} />
     </Dialog>
   )
 }

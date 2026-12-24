@@ -1,0 +1,229 @@
+import { useState, useEffect } from 'react'
+import { Bot } from 'lucide-react'
+import { type Role } from './planner'
+import { api } from './components'
+import { problem } from './publishing'
+
+export const stages = [
+  '环地轨道',
+  '霓虹雨夜',
+  '雪山列车',
+  '雨林遗迹',
+  '虚拟主播',
+  '等第二杯',
+  '猫店长',
+  '海上列车',
+  '沙海巨兽',
+  '企鹅车队',
+]
+const lines = [
+  '出发去月球，只能带一样东西',
+  '霓虹亮起，谁还在用老办法',
+  '列车穿过雪山，早餐刚好送到',
+  '探险队的最后一件装备',
+  '主播把镜头留给了它',
+  '雨停之前，留住第二杯的温度',
+  '店长要亲自验货',
+  '这个靠窗的位置，留给了行李',
+  '谁把沙漠里的大家伙引来了',
+  '最后一圈，维修站等它上场',
+]
+export function localPick(s: string, r: Role) {
+  const match = (
+    [
+      [/咖啡|可可|饮品|coffee|cocoa/i, 5],
+      [/食品|饼干|零食|宠物|抹茶|茶叶|cookie|snack/i, 6],
+      [/车|轮胎|轴承|机械|齿轮|电机|bearing|motor/i, 9],
+      [/香|护肤|美妆|perfume/i, 8],
+      [/旅行|箱|背包|bag|case/i, 7],
+      [/户外|水杯|帐篷|杯|运动|hiking|bottle/i, 3],
+      [/电池|光伏|芯片|太阳|solar|battery/i, 0],
+      [/耳机|音响|手机|灯|耳麦|headphone/i, 1],
+    ] as [RegExp, number][]
+  ).find(([pattern]) => pattern.test(s))
+  return match?.[1] ?? (r === 'buyer' ? 6 : r === 'broker' ? 2 : 4)
+}
+type Suggestion = { stage: number; title: string; why: string }
+export function SceneCoach({
+  product,
+  role,
+  cover,
+  stage,
+  apply,
+}: {
+  product: string
+  role: Role
+  cover?: string
+  stage: number
+  apply: (i: number, t?: string) => void
+}) {
+  const [question, set] = useState('')
+  const [history, record] = useState<{ q: string; answer: Suggestion }[]>([])
+  const [busy, wait] = useState(false)
+  const [err, alert] = useState('')
+  type Topic = {
+    id: string
+    title: string
+    source: string
+    url: string
+    date: string
+    why: string
+    stage: number
+    category: string
+  }
+  const [news, update] = useState<{ checked: number; available: string[]; items: Topic[] }>()
+  const [choice, pick] = useState('')
+  const [tick, reload] = useState(0)
+  useEffect(() => {
+    update(undefined)
+    pick('')
+    if (!product.trim()) return
+    const stop = new AbortController()
+    const timer = setTimeout(() => {
+      api<{ checked: number; available: string[]; items: Topic[] }>(
+        'inspiration',
+        { term: product },
+        stop.signal,
+      )
+        .then((r) => {
+          if (!stop.signal.aborted) {
+            update(r)
+            pick(r.items[0]?.id || '')
+          }
+        })
+        .catch(() => {
+          if (!stop.signal.aborted) update({ checked: 0, items: [], available: [] })
+        })
+    }, 650)
+    return () => {
+      stop.abort()
+      clearTimeout(timer)
+    }
+  }, [product, tick])
+  const chosen = news?.items.find((t) => t.id === choice)
+  const idea = chosen?.stage ?? localPick(product, role)
+  const label = role === 'seller' ? '新品' : role === 'buyer' ? '寻找货源' : '渠道合作'
+  const [context, save] = useState('')
+  const scope = product + '|' + role
+  const turns = context === scope ? history : []
+  async function ask() {
+    if (!product.trim() || busy) return
+    const q = question.trim() || '给我一个意想不到、能突出商品用途的场景'
+    alert('')
+    wait(true)
+    try {
+      const suggestion = await api<Suggestion>(
+        'creative',
+        { role, term: product, inspiration: choice, stage, question: q, history: turns.slice(-2) },
+        AbortSignal.timeout(94000),
+      )
+      record([...turns, { q, answer: suggestion }].slice(-4))
+      save(scope)
+      set('')
+    } catch (e) {
+      alert(problem(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <div className="coach">
+      <b>
+        <Bot size={18} />
+        TAKO Agent · 场景策划
+      </b>
+      <p>{!product.trim() ? '输入产品名后自动推荐场景。' : stages[idea] + ' · ' + lines[idea]}</p>
+      {product.trim() && (
+        <button
+          className="text-link"
+          type="button"
+          onClick={() => apply(idea, (label + '｜' + product + '，' + lines[idea]).slice(0, 64))}
+        >
+          套用推荐场景和标题
+        </button>
+      )}
+      {product.trim() && (
+        <div className="news-hooks">
+          {!news ? (
+            <p>正在筛选近 7 天的报道…</p>
+          ) : (
+            <>
+              <p>
+                {news.checked
+                  ? news.available.join('、') + ' · 筛选了 ' + news.checked + ' 条近期报道'
+                  : '近期报道暂不可用'}{' '}
+                <button className="text-link" type="button" onClick={() => reload(tick + 1)}>
+                  刷新
+                </button>
+              </p>
+              {news.checked > 0 && !news.items.length && (
+                <p>暂时没有足够相关的热点，建议采用常规场景。</p>
+              )}
+              {news.items.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => {
+                    pick(t.id)
+                    apply(t.stage)
+                  }}
+                  aria-pressed={choice === t.id}
+                >
+                  {t.category} · {stages[t.stage]}
+                </button>
+              ))}
+              {chosen && (
+                <>
+                  <p>
+                    <a className="text-link" target="_blank" href={chosen.url} rel="noreferrer">
+                      {chosen.title}
+                    </a>
+                  </p>
+                  <small>
+                    {chosen.source} · {new Date(chosen.date).toLocaleDateString()} 报道
+                  </small>
+                  <p>{chosen.why}</p>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <h4>和 Agent 讨论创意</h4>
+        {turns.map(({ q, answer }, i) => (
+          <section key={i}>
+            <p>{q}</p>
+            <strong>{answer.title}</strong>
+            <p>{answer.why}</p>
+            <button type="button" className="tr-btn" onClick={() => apply(answer.stage, answer.title)}>
+              采用「{stages[answer.stage]}」和标题
+            </button>
+          </section>
+        ))}
+        <textarea
+          disabled={busy}
+          value={question}
+          rows={2}
+          maxLength={400}
+          onChange={(e) => set(e.target.value)}
+          aria-label="创意偏好"
+          placeholder="例如，想要有电影感，换个更好笑的梗"
+        />
+        <button
+          type="button"
+          className="tr-btn soft"
+          disabled={!product.trim() || busy || !news}
+          onClick={ask}
+        >
+          {busy ? '策划中…' : turns.length ? '继续讨论' : '请 Agent 策划'}
+        </button>
+        <p className="fine">
+          使用一次模型额度，按品名、身份和偏好从现有场景中策划。
+          {cover ? '图片和 Logo 留在本机，确认发布后才上传。' : '不会自动发布。'}
+        </p>
+        {err && <p role="alert">{err}</p>}
+      </div>
+    </div>
+  )
+}

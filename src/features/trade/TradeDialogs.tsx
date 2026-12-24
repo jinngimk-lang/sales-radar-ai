@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, UsersRound } from 'lucide-react'
+import { UsersRound } from 'lucide-react'
 import { CopyButton, Dialog, identity } from './components'
 import { accountsFor, counterparties, isTimely } from './connections'
 import type { Account, Plan } from './planner'
@@ -45,7 +45,6 @@ export function PublicAccounts({
           </div>
           <a className="tr-btn" href={url} target="_blank" rel="noreferrer">
             {label}
-            <ArrowUpRight size={14} />
           </a>
         </section>
       ))}
@@ -136,7 +135,7 @@ export function Introduce({
           </label>
           <p>{selected.summary}</p>
           <a className="text-link" href={selected.url} target="_blank" rel="noreferrer">
-            {selected.sector} · {selected.provider} <ArrowUpRight size={14} />
+            {selected.sector} · {selected.provider}
           </a>
         </section>
       ))}

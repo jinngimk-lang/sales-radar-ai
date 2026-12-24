@@ -66,12 +66,24 @@ export function roomService(store) {
           if (!room.messages.some((m) => m.role === role && m.nonce === nonce)) {
             room.messages.push({ id: randomUUID(), role, text: field(text, 1600), at: now, nonce })
           }
+        } else if (action === 'intent' || action === 'withdraw') {
+          check(
+            room.terms &&
+              revision === room.revision &&
+              ['buyer', 'seller'].includes(role) &&
+              room.agreed.includes(role),
+            '请先核对本版要点，再由买卖双方分别确认意向',
+          )
+          room.intent ??= {}
+          if (action === 'withdraw') delete room.intent[role]
+          else room.intent[role] ??= now
         } else if (action === 'terms' || action === 'agree') {
           check(revision === room.revision, '要点已更新，请重新核对')
           if (action === 'terms') {
             room.terms = field(terms, 1200)
             room.revision++
             room.agreed = []
+            room.intent = {}
             room.editor = role
           } else {
             check(room.terms)

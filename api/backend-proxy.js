@@ -62,7 +62,7 @@ export default async function handler(request, response) {
   const backendOrigin = normalizeOrigin(process.env.BACKEND_ORIGIN)
   const proxyPath = readProxyPath(request.query.path)
 
-  if (proxyPath.startsWith('trade/')) {
+  if (proxyPath.startsWith('trade/') || proxyPath === 'assistant/agent') {
     response.setHeader('Cache-Control', 'no-store')
     if (request.method === 'GET' && proxyPath === 'trade/health') {
       const [code, data] = await tradeApi(proxyPath)
@@ -70,28 +70,32 @@ export default async function handler(request, response) {
     }
     if (request.headers['sec-fetch-site'] === 'cross-site')
       return response.status(403).json({ error: '请在本站操作' })
-    if (Number(request.headers['content-length']) > 16384)
+    if (Number(request.headers['content-length']) > (proxyPath === 'assistant/agent' ? 32768 : 16384))
       return response.status(413).json({ error: '请求过长' })
     if (request.method !== 'POST' || !request.headers['content-type']?.startsWith('application/json')) {
-      return response.status(405).json({error:'POST JSON required'})
+      return response.status(405).json({ error: 'POST JSON required' })
     }
-    const [code,body]=await tradeApi(proxyPath,request.body,request.headers['x-real-ip'] || request.socket?.remoteAddress)
+    const agent = proxyPath === 'assistant/agent'
+    const input = agent
+      ? {
+          ...request.body,
+          term: request.body?.term || '未指定产品',
+          role: request.body?.role || 'seller',
+        }
+      : request.body
+    const [code, body] = await tradeApi(
+      agent ? 'trade/agent' : proxyPath,
+      input,
+      request.headers['x-real-ip'] || request.socket?.remoteAddress,
+    )
     return response.status(code).json(body)
   }
 
   if (!backendOrigin) {
-    const marketHandled = await handleMarketResearchFallback(
-      request,
-      response,
-      proxyPath,
-    )
+    const marketHandled = await handleMarketResearchFallback(request, response, proxyPath)
     if (marketHandled) return
 
-    const crawlerHandled = await handleCrawlerSearchResults(
-      request,
-      response,
-      proxyPath,
-    )
+    const crawlerHandled = await handleCrawlerSearchResults(request, response, proxyPath)
     if (crawlerHandled) return
 
     const handled = await handleServerlessFallback(request, response, proxyPath)

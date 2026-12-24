@@ -34,41 +34,12 @@ async function waitForServer(url, timeoutMs = 20_000) {
   throw lastError ?? new Error('preview did not become ready')
 }
 
-async function clickTextLink(page, label, expectedPath) {
-  await page.waitForFunction(
-    (text) =>
-      [...document.querySelectorAll('a')].some(
-        (link) => link.textContent?.trim() === text,
-      ),
-    { timeout: 8_000 },
-    label,
-  )
-  const clicked = await page.evaluate((text) => {
-    const link = [...document.querySelectorAll('a')].find(
-      (item) => item.textContent?.trim() === text,
-    )
-    if (!link) return false
-    link.click()
-    return true
-  }, label)
-  if (!clicked) throw new Error(`link not clickable: ${label}`)
-  await page.waitForFunction(
-    (pathname) => window.location.pathname === pathname,
-    { timeout: 8_000 },
-    expectedPath,
-  )
-}
-
 async function waitForBodyIncludes(page, expectedText) {
   await page.waitForFunction(
     (text) => document.body.innerText.includes(text),
     { timeout: 8_000 },
     expectedText,
   )
-}
-
-async function bodyText(page) {
-  return page.evaluate(() => document.body.innerText)
 }
 
 function stopPreview(preview) {
@@ -87,7 +58,17 @@ function stopPreview(preview) {
 async function main() {
   const preview = spawn(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'preview', '--config', 'vite.config.ts', '--host', '127.0.0.1', '--port', '4173','--strictPort'],
+    [
+      'node_modules/vite/bin/vite.js',
+      'preview',
+      '--config',
+      'vite.config.ts',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '4173',
+      '--strictPort',
+    ],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, NODE_ENV: 'production' },
@@ -118,107 +99,187 @@ async function main() {
     const pageErrors = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
 
-    await page.goto(BASE_URL + '/app/home', {waitUntil:'domcontentloaded'})
-    await page.waitForSelector('.result .save')
-    await waitForBodyIncludes(page,'Counter Culture Coffee')
-    await page.click('.save')
+    async function click(text, selector = 'button') {
+      await page.waitForFunction(
+        (t, s) =>
+          [...document.querySelectorAll(s)].some((e) => e.offsetHeight && e.innerText.trim() === t),
+        { timeout: 7000 },
+        text,
+        selector,
+      )
+      for (const btn of await page.$$(selector))
+        if (await btn.evaluate((el, t) => el.offsetHeight && el.innerText.trim() === t, text)) {
+          await btn.click()
+          return
+        }
+      throw Error('missing button ' + text)
+    }
+    await page.goto(BASE_URL + '/app/home', { waitUntil: 'domcontentloaded' })
+    await page.waitForSelector('.story-card')
+    if (await page.$('aside nav')) throw Error('legacy nav')
+    await page.click('.poster')
+    await page.waitForSelector('.slide-picks')
+    for (const stage of ['环地轨道', '霓虹雨夜', '雪山列车', '雨林遗迹'])
+      await click(stage, '.scene-picks button')
+    for (const side of ['正面', '侧面', '背面', '封面']) await click(side, '.slide-picks button')
+    await click('用此模板发布')
+    await page.waitForSelector('.uploads input')
+    await page.keyboard.press('Escape')
+    await click('精品咖啡')
+    await click('精品烘焙商如何采购生豆？从一份透明度报告看起', '.story-title')
+    await waitForBodyIncludes(page, '首次联系草稿')
+    await click('生成中文')
+    await click('生成英文')
+    await page.click('.story-info .save')
+    await click('让 Agent 分析')
+    await page.waitForSelector('.wb-reference')
+    if ((await page.$$eval('.wb-reference', (xs) => xs.length)) !== 1)
+      throw Error('lost selected evidence')
+    for (const q of ['排跟进顺序', '拓展用途', '写英文草稿']) await click(q)
+    await page.click('.wb-reference')
+    await page.waitForSelector('.trade-modal')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.wb[open]')
+    await page.keyboard.press('Escape')
+    await click('工业机器人', '.examples button')
+    await page.waitForSelector('.result .details')
     await page.click('.details')
-    await waitForBodyIncludes(page,'首次联系草稿')
+    await waitForBodyIncludes(page, '首次联系草稿')
     await page.keyboard.press('Escape')
     await page.click('.roles button:nth-child(2)')
-    await waitForBodyIncludes(page,'Caravela Coffee')
-    await page.setViewport({width:390, height:844})
-    if (await page.evaluate(()=>document.body.scrollWidth>innerWidth))throw new Error('mobile overflow')
+    await waitForBodyIncludes(page, 'KUKA')
+    await page.setViewport({ width: 390, height: 844 })
     await page.click('.roles button:nth-child(3)')
-    await page.click('.result-title .tr-btn.blue')
+    await click('供需配对')
     await page.waitForSelector('.match-side select')
-    const names = await page.$$eval('.match-side select', fields =>
-      fields.map(field=>field.selectedOptions[0].innerText.split(' · ')[0]))
-    if (names.length !== 2 || names[0] === names[1]) throw new Error('buyer and supplier must be distinct')
-    if ((await page.$eval('.trade-modal textarea', el=>el.value)).includes(names[1]))
-      throw new Error('private introduction draft exposed the other participant')
+    const names = await page.$$eval('.match-side select', (fields) =>
+      fields.map((el) => el.selectedOptions[0].innerText.split(' · ')[0]),
+    )
+    if (names.length !== 2 || names[0] === names[1]) throw Error('duplicate match participants')
+    if ((await page.$eval('.trade-modal textarea', (e) => e.value)).includes(names[1]))
+      throw Error('broker draft privacy')
     await page.keyboard.press('Escape')
-    await page.click('.result-title .tr-btn:not(.blue):not(.soft)')
+    await page.click('.result-title .tr-btn:has(.lucide-users-round)')
     await page.waitForSelector('.channel-row a[href^="https://"]')
     await page.click('.channel-row .text-link')
-    await waitForBodyIncludes(page,'首次联系草稿')
+    await waitForBodyIncludes(page, '首次联系草稿')
     await page.keyboard.press('Escape')
-    await page.setViewport({width:1440, height:1000})
-
-    await page.goto(BASE_URL + '/app/home?view=rooms&lang=en', {waitUntil:'domcontentloaded'})
-    await waitForBodyIncludes(page,'New discussion')
-    await page.click('.tr-rooms .tr-btn.blue')
-    await waitForBodyIncludes(page,'Display name')
-    await page.click('.room-language')
-    await waitForBodyIncludes(page,'对外称呼')
-
-    await page.goto(`${BASE_URL}/app/targets`, { waitUntil: 'networkidle0' })
-    await page.waitForSelector('input[placeholder="例如：欧洲工业机器人买家"]')
-
-    let text = await bodyText(page)
-    if (!text.includes('目标') || !text.includes('新建商业目标')) {
-      throw new Error('targets page did not render expected content')
-    }
-    if (text.includes('收益')) {
-      throw new Error('Revenue navigation is still visible')
-    }
-
-    const desktopLabels = await page.$$eval('aside nav a', (links) =>
-      links.map((link) => link.textContent?.trim()).filter(Boolean),
-    )
-    const expectedLabels = ['全球发现','AI 工作台', '目标', '推荐', '搜索', '沟通', '意向', '设置']
-    if (JSON.stringify(desktopLabels) !== JSON.stringify(expectedLabels)) {
-      throw new Error(`unexpected workspace navigation: ${JSON.stringify(desktopLabels)}`)
-    }
-
-    await page.type('input[placeholder="例如：欧洲工业机器人买家"]', TARGET_NAME)
-    await page.type('input[placeholder="输入你要围绕什么做研究"]', TARGET_PRODUCT)
-    const saveClicked = await page.evaluate(() => {
-      const button = [...document.querySelectorAll('button')].find((item) =>
-        item.textContent?.includes('保存目标'),
-      )
-      if (!button || button.disabled) return false
-      button.click()
-      return true
-    })
-    if (!saveClicked) throw new Error('Save Target button could not be clicked')
-
-    await waitForBodyIncludes(page, TARGET_NAME)
-    await page.reload({ waitUntil: 'networkidle0' })
-    await waitForBodyIncludes(page, TARGET_NAME)
-
-    await clickTextLink(page, '去市场雷达', '/app/market')
-    if (!new URL(page.url()).searchParams.get('targetId')) {
-      throw new Error('targetId was not carried into Market Radar')
-    }
-    await waitForBodyIncludes(page, '市场雷达')
-    text = await bodyText(page)
-    for (const forbidden of [
-      'Browserbase',
-      'REVENUE_OPERATOR_TOKEN',
-      '启动 Live',
-      '等待云端浏览器开始研究',
+    await click('返回广场')
+    for (const [width, height] of [
+      [1440, 900],
+      [900, 680],
+      [768, 1024],
+      [844, 390],
+      [390, 844],
+      [320, 568],
     ]) {
-      if (text.includes(forbidden)) {
-        throw new Error(`obsolete cloud-browser dependency is visible: ${forbidden}`)
+      await page.setViewport({ width, height })
+      for (const tab of ['我的收藏', '洽谈室', '全球发现']) {
+        await click(tab, 'nav>button')
+        const summary = '.tr-nav details summary'
+        for (let i = 1; i <= 4; i++) {
+          await page.click(summary)
+          await page.waitForSelector('.tr-nav details[open]')
+          const ok = await page.$$eval(
+            '.tr-nav details div button',
+            (els) =>
+              els.length === 4 &&
+              els.every((el) => {
+                const { left: l, top: t, width: w, height: h } = el.getBoundingClientRect()
+                return (
+                  el.contains(document.elementFromPoint(l + w / 2, t + h / 2)) &&
+                  l >= 0 &&
+                  t >= 0 &&
+                  l + w <= innerWidth &&
+                  t + h <= innerHeight
+                )
+              }),
+          )
+          if (!ok) throw Error('clipped ' + width + ' ' + tab + ' ' + i)
+          await page.click('.tr-nav details div button:nth-child(' + i + ')')
+          await page.waitForSelector('dialog[open]', { timeout: 2500 })
+          const bounds = await page.$eval('dialog[open]', (el) => {
+            let r = el.getBoundingClientRect()
+            return [
+              r.left,
+              r.top,
+              innerWidth - r.right,
+              innerHeight - r.bottom,
+              el.scrollWidth - el.clientWidth,
+            ]
+          })
+          if (bounds.slice(0, 4).some((x) => x < -1) || bounds[4] > 1)
+            throw Error('overflow ' + width + ' ' + bounds)
+          if (i % 2 === 0) await page.keyboard.press('Escape')
+          else await page.click('[aria-label="关闭工作区"]')
+          await page.waitForSelector('dialog[open]', { hidden: true, timeout: 2500 })
+          if (
+            await page.evaluate(
+              () => document.body.scrollWidth > innerWidth + 1 || location.pathname !== '/app/home',
+            )
+          )
+            throw Error('overflow or route change ' + width)
+        }
+        if (tab === '洽谈室')
+          for (const label of ['沟通记录', '已核实意向', '全部洽谈'])
+            await click(label, '.room-tabs button')
       }
     }
-
-    await clickTextLink(page, '搜索', '/app/discover')
-    await waitForBodyIncludes(page, '搜索')
-
-    await clickTextLink(page, '推荐', '/app/market')
-    await waitForBodyIncludes(page, '市场雷达')
-    await clickTextLink(page, '目标', '/app/targets')
-    await waitForBodyIncludes(page, '新建商业目标')
-
-    await page.goto(`${BASE_URL}/app/revenue`, { waitUntil: 'networkidle0' })
-    await page.waitForFunction(
-      () => window.location.pathname === '/app/market',
-      { timeout: 8_000 },
+    await page.setViewport({ width: 1440, height: 900 })
+    for (const name of ['历史搜索', '帮助', '工作区设置']) {
+      await page.click('button[aria-label="' + name + '"]')
+      await page.waitForSelector('dialog[open]')
+      if (name === '工作区设置') await click('重新检查连接')
+      await page.keyboard.press('Escape')
+    }
+    await page.goto(BASE_URL + '/app/home?view=rooms&lang=en', { waitUntil: 'domcontentloaded' })
+    await waitForBodyIncludes(page, 'New discussion')
+    await page.click('.tr-rooms .tr-btn.blue')
+    await waitForBodyIncludes(page, 'Display name')
+    await page.click('.room-language')
+    await waitForBodyIncludes(page, '对外称呼')
+    await page.goto(BASE_URL + '/app/targets')
+    await page.waitForSelector('input[placeholder="例如：欧洲工业机器人买家"]')
+    await page.type('input[placeholder="例如：欧洲工业机器人买家"]', TARGET_NAME)
+    await page.type('input[placeholder="输入你要围绕什么做研究"]', TARGET_PRODUCT)
+    await page.select('.wb-content>.wb-fields label:last-child select', '欧洲')
+    await page.click('.wb-options summary')
+    await page.select('.wb-options label:last-child select', 'INVESTMENT')
+    await page.select('.wb-options label:nth-child(2) select', 'Company')
+    await click('保存目标')
+    await waitForBodyIncludes(page, TARGET_NAME)
+    await click('保存目标')
+    await waitForBodyIncludes(page, '已有相同条件')
+    await page.reload()
+    await page.waitForSelector('nav summary')
+    await page.click('nav summary')
+    await click('商业目标', 'nav button')
+    await waitForBodyIncludes(page, TARGET_NAME)
+    await click('暂停')
+    await click('恢复')
+    await click('去市场雷达')
+    await waitForBodyIncludes(page, '扫描市场')
+    const data = await page.$$eval('.wb-fields input,.wb-fields select', (els) =>
+      els.map((e) => e.value),
     )
-    await waitForBodyIncludes(page, '市场雷达')
-
+    if (![TARGET_PRODUCT, '欧洲', 'INVESTMENT', 'Company'].every((t) => data.includes(t)))
+      throw Error('context lost ' + data)
+    const text = await page.evaluate(() => document.body.innerText)
+    if (/Browserbase|REVENUE_OPERATOR_TOKEN|启动 Live|等待云端浏览器开始研究|准备好赚钱/.test(text))
+      throw Error('legacy UI')
+    for (const [path, label] of Object.entries({
+      command: '询问 Agent',
+      revenue: '扫描市场',
+      market: '扫描市场',
+      discover: '产品关键词',
+      account: '默认匹配地区',
+      communication: '沟通记录',
+      intent: '已核实意向',
+    })) {
+      await page.goto(BASE_URL + '/app/' + path)
+      await waitForBodyIncludes(page, label)
+      if (new URL(page.url()).pathname !== '/app/home') throw Error('legacy route ' + path)
+    }
     if (pageErrors.length > 0) {
       throw new Error(`uncaught browser errors: ${pageErrors.join(' | ')}`)
     }
@@ -228,15 +289,11 @@ async function main() {
         {
           ok: true,
           checks: [
-            'trade home, source details, role change and mobile width',
-            'distinct broker candidates, private outreach and public account provenance',
-            'English discussion entry and Chinese language switch',
-            'workspace navigation excludes Revenue',
-            'saved target persists across reload',
-            'clicked target -> Market Radar with targetId',
-            'Market Radar excludes Browserbase/operator-token/Live unlock copy',
-            'clicked Search, Recommendation and Targets navigation',
-            'legacy /app/revenue redirects to /app/market',
+            'scene and three views, upload entry, company detail & draft language',
+            'focused Agent and return from reference',
+            '72 menu windows over three main views at six sizes',
+            'in-place legacy entry points, keyboard dismissals, English invitation',
+            'target deduplication, pause, restore, carry-over and persistence',
           ],
         },
         null,

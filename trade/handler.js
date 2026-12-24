@@ -1,5 +1,6 @@
 import { registry, web } from './evidence.js'
 import { bank } from './bank.js'
+import { agentCapability, answerAgent } from './agent.js'
 import { federal } from './federal.js'
 import { planRoutes, plannerCapability } from './planner.js'
 import { TradeError, roomService, localStore, postgresStore, database } from './rooms.js'
@@ -33,7 +34,7 @@ export async function reservePlan(pool, ip, secret) {
   return result.rowCount === 1
 }
 export async function tradeApi(path, body, ip = 'local', localFile) {
-  if (path === 'trade/config') return [200, plannerCapability()]
+  if (path === 'trade/config') return [200, { ...plannerCapability(), agent: agentCapability() }]
   if (path === 'trade/health') {
     const db = process.env.TRADE_DATABASE_URL
     let storage = false
@@ -51,6 +52,7 @@ export async function tradeApi(path, body, ip = 'local', localFile) {
       {
         storage,
         planner: plannerCapability(),
+        agent: agentCapability(),
         revision: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12),
       },
     ]
@@ -81,13 +83,19 @@ export async function tradeApi(path, body, ip = 'local', localFile) {
   )
     return [400, { error: '请检查检索词和角色' }]
   try {
-    if (path === 'trade/plan') {
+    if (path === 'trade/plan' || path === 'trade/agent') {
+      if (path === 'trade/agent') {
+        if (typeof body.message !== 'string' || !body.message.trim() || body.message.length > 1200)
+          return [400, { error: '请填写 1 到 1200 字的问题' }]
+        if (!agentCapability().enabled) return [503, { error: 'Agent 尚未配置，请查看设置' }]
+      }
       if (plannerCapability().enabled && (process.env.VERCEL || process.env.TRADE_DATABASE_URL)) {
         const db = process.env.TRADE_DATABASE_URL
         if (!db) return [503, { error: '智能规划暂不可用' }]
         if (!(await reservePlan(await database(db), ip, db)))
-          return [429, { error: '今日智能规划额度已用完' }]
+          return [429, { error: '今日 AI 额度已用完，仍可使用普通搜索' }]
       }
+      if (path === 'trade/agent') return [200, { data: await answerAgent(body) }]
       return [200, { plan: await planRoutes({ product: term, role }), model: plannerCapability().model }]
     }
     if (path === 'trade/ted') return [200, await registry(term, role)]
@@ -103,6 +111,8 @@ export async function tradeApi(path, body, ip = 'local', localFile) {
       return [200, { items: await web(term, query, platform) }]
     return [400, { error: '查询参数无效' }]
   } catch {
+    if (path === 'trade/agent' || path === 'trade/plan')
+      return [503, { error: '本次未取得完整回答，请稍后重试。没有自动重发。' }]
     return [503, { error: path === 'trade/ted' ? 'TED 查询暂不可用' : '公开网页检索暂不可用' }]
   }
 }

@@ -50,7 +50,7 @@ test('an exact persisted target crosses from recommendation into target-aware pr
     read('../features/market-intelligence/commercial-target-search.ts'),
   ])
 
-  assert.match(app, /TargetAwareDiscoverPage/)
+  assert.match(app, /path="discover" element=\{<ToolEntry tool="routes"/)
   assert.match(market, /params\.set\('targetId', commercialTargetId\)/)
   assert.match(market, /commercialTargetId && targetMatchesPersisted/)
   assert.match(bridge, /getCommercialTarget\(targetId\)/)

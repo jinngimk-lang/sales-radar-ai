@@ -58,6 +58,13 @@ async function invoke({ path, method = 'GET', body, query = {}, headers = {} }) 
   return response
 }
 
+test('website agent and planner both refuse non-POST and cross-site requests', async()=>{
+  for(const path of ['assistant/agent','trade/plan']) {
+    assert.equal((await invoke({path})).statusCode,405)
+    assert.equal((await invoke({path,method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'cross-site'}})).statusCode,403)
+  }
+})
+
 test('trade readiness fails closed without a database and never returns credentials', async () => {
   const db = process.env.TRADE_DATABASE_URL
   const key = process.env.SKILLROUTER_API_KEY
