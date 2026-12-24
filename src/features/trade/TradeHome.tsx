@@ -730,7 +730,7 @@ export function TradeHome() {
                   {page === 'discover' ? (
                     <div className="tr-row">
                       {!sample && (
-                        <button className="text-link" onClick={() => go('discover')}>
+                        <button className="tr-btn" onClick={() => go('discover')}>
                           返回广场
                         </button>
                       )}
@@ -774,7 +774,7 @@ export function TradeHome() {
                   <div className="tr-guide">
                     <div className="tr-row">
                       <Network size={17} />
-                      优先核实{p.check}
+                      <span className="check-first">优先核实{p.check}</span>
                       <span className="fine">
                         {planning ? '正在扩展行业' : p.model ? 'AI 建议' : '规则推导'} · {p.term}
                       </span>

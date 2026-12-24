@@ -1,5 +1,5 @@
 .trade:has(.board-head) {
-  background: #fbfcff;
+  background: var(--canvas);
 }
 .trade .sky .wrap,
 .trade main.tr-main:has(.channel-bar) {
@@ -15,12 +15,12 @@
   font-weight: 600;
   color: white;
   gap: 4px;
-  background: #2c64f6;
+  background: var(--solid);
   border-radius: 11px;
   padding: 10px 15px;
 }
 .trade .publish-button:hover {
-  box-shadow: 0 0 0 4px #518bff36;
+  box-shadow: none;
 }
 .trade .board-head {
   display: flex;
@@ -39,7 +39,7 @@
   letter-spacing: -0.02em;
 }
 .headline p {
-  color: #bed1f1;
+  color: var(--fog);
   letter-spacing: 0.025em;
   font-size: 14px;
 }
@@ -62,7 +62,7 @@
   height: 54px;
   padding: 5px 5px 5px 17px;
   border-radius: 14px;
-  box-shadow: 0 0 0 4px #6693ff26;
+  box-shadow: none;
 }
 .trade .board-head .launch {
   border-radius: 10px;
@@ -79,14 +79,14 @@
   background: none;
   border-radius: 0;
   padding: 0;
-  color: #ccdafa;
+  color: var(--fog);
 }
 .trade .board-head .examples button:hover {
   color: white;
   text-decoration: underline;
 }
 .trade .board-head .model-choice {
-  color: #def0ff;
+  color: var(--fog);
   font-size: 12px;
 }
 .trade main.tr-main:has(.channel-bar) {
@@ -116,21 +116,21 @@
 .trade .channels button,
 .trade .studio-link {
   font-size: 15px;
-  color: #46566e;
+  color: var(--text);
   padding: 9px 16px;
   border-radius: 12px;
   font-weight: 550;
 }
 .trade .channels [aria-pressed='true'] {
-  background: #12254b;
+  background: var(--solid);
   color: white;
 }
 .trade .channels button:hover:not([aria-pressed='true']) {
-  background: #ecf0f8;
+  background: var(--hover);
 }
 .trade button.studio-link {
-  background: #edf3ff;
-  color: #2259d0;
+  background: var(--surface);
+  color: var(--action);
   font-size: 14px;
   padding: 10px 15px;
 }
@@ -152,7 +152,7 @@
   position: relative;
   isolation: isolate;
   border-radius: 16px;
-  background: #e4ebf5;
+  background: var(--hover);
   box-shadow: inset 0 0 0 1px #1222420a;
   text-align: left;
 }
@@ -180,7 +180,7 @@
   left: 12px;
   font-weight: 550;
   color: #fff;
-  background: #09193299;
+  background: #262729aa;
   border: 1px solid #fff3;
   backdrop-filter: blur(10px);
   border-radius: 8px;
@@ -190,7 +190,7 @@
   font-weight: 400;
   inset: auto 10px 9px auto;
   border: 0;
-  background: #04102466;
+  background: #262729aa;
   padding: 4px 6px;
   letter-spacing: 0.04em;
 }
@@ -220,7 +220,7 @@
   padding: 0 2px 0 4px;
   gap: 8px;
   font-size: 13px;
-  color: #5a6980;
+  color: var(--muted);
 }
 .author-line span {
   min-width: 0;
@@ -238,30 +238,30 @@
   object-fit: contain;
   background: white;
   border-radius: 50%;
-  border: 1px solid #dce3ef;
+  border: 1px solid var(--line);
   padding: 3px;
 }
 .author-line > i {
   font-style: normal;
-  background: #edf3ff;
-  color: #235ae3;
+  background: var(--surface);
+  color: var(--action);
 }
 .trade .story-save {
   flex: none;
   margin-left: auto;
-  color: #7a8ca6;
+  color: var(--muted);
   width: 33px;
   height: 33px;
 }
 .trade .story-save.filled,
 .trade .story-save:hover,
 .trade .story-title:hover {
-  color: #245bea;
+  color: var(--action);
 }
 .trade .feed-info {
   font-size: 13px;
   gap: 10px;
-  color: #5e7090;
+  color: var(--muted);
   padding: 8px;
 }
 .substories {
@@ -339,10 +339,10 @@ body:has(.story-sheet[open]) {
   width: min(1100px, 94vw);
   height: min(760px, 90dvh);
   max-height: 96dvh;
-  color: #172743;
+  color: var(--ink);
 }
 .story-sheet::backdrop {
-  background: #050e23a3;
+  background: #15161880;
   backdrop-filter: blur(5px);
 }
 .sheet-grid {
@@ -361,7 +361,7 @@ body:has(.story-sheet[open]) {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #0e1e42b0;
+  background: #262729aa;
   color: white;
   backdrop-filter: blur(10px);
 }
@@ -381,7 +381,7 @@ body:has(.story-sheet[open]) {
   place-items: center;
   overflow: hidden;
   position: relative;
-  background: radial-gradient(ellipse at center, #fafbfe, #d7e3f2);
+  background: radial-gradient(ellipse at center, #f7f7f7, #ebebeb);
   isolation: isolate;
   touch-action: pan-y;
 }
@@ -418,7 +418,7 @@ body:has(.story-sheet[open]) {
   bottom: 16px;
   padding: 5px;
   border-radius: 14px;
-  background: #08163092;
+  background: #262729aa;
   backdrop-filter: blur(8px);
 }
 .trade .slide-picks button {
@@ -429,7 +429,7 @@ body:has(.story-sheet[open]) {
 }
 .trade .slide-picks [aria-pressed='true'] {
   background: white;
-  color: #14284d;
+  color: var(--ink);
 }
 .trade .story-info {
   overflow: auto;
@@ -440,7 +440,7 @@ body:has(.story-sheet[open]) {
 }
 .trade .story-info > .tr-between:first-child {
   padding-right: 32px;
-  color: #2459c9;
+  color: var(--action);
   font-size: 13px;
 }
 .trade .story-info h2 {
@@ -450,7 +450,7 @@ body:has(.story-sheet[open]) {
 }
 .story-info p {
   margin: 8px 0 15px;
-  color: #53637b;
+  color: var(--text);
   line-height: 1.8;
 }
 .story-info h4,
@@ -463,7 +463,7 @@ body:has(.story-sheet[open]) {
   white-space: pre-wrap;
 }
 .story-info section {
-  border-top: 1px solid #e6ecf6;
+  border-top: 1px solid var(--line);
   padding-bottom: 13px;
 }
 .story-info .story-cta {
@@ -480,7 +480,7 @@ body:has(.story-sheet[open]) {
   display: block;
   width: 100%;
   margin: 6px 0 14px;
-  border: 1px solid #d6dfed;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px;
   font-weight: 400;
@@ -488,7 +488,7 @@ body:has(.story-sheet[open]) {
 .trade .story-info .flag {
   margin: 16px 10px;
   font-size: 12px;
-  color: #597092;
+  color: var(--muted);
 }
 .trade .scene-picks,
 .trade .uploads {
@@ -514,11 +514,11 @@ body:has(.story-sheet[open]) {
   font-weight: 500;
   font-size: 12px;
   border-radius: 10px;
-  border: 1px solid #d9e3f0;
+  border: 1px solid var(--line);
   margin: 0;
   height: 100%;
   cursor: pointer;
-  color: #405679;
+  color: var(--text);
 }
 .trade .scene-picks button img,
 .trade .uploads img {
@@ -528,9 +528,9 @@ body:has(.story-sheet[open]) {
   border-radius: 6px;
 }
 .trade .scene-picks [aria-pressed='true'] {
-  border-color: #2163f4;
-  background: #ebf2ff;
-  color: #164cc2;
+  border-color: var(--solid);
+  background: var(--surface);
+  color: var(--action);
 }
 .trade .uploads label {
   border-style: dashed;
@@ -548,12 +548,12 @@ body:has(.story-sheet[open]) {
   right: -4px;
   top: -5px;
   border-radius: 50%;
-  background: #142342;
+  background: var(--solid);
   color: white;
   padding: 3px;
 }
 .trade .uploads label:focus-within {
-  outline: 2px solid #3567f4;
+  outline: 2px solid var(--focus);
 }
 .trade .composer .sheet-grid {
   grid-template-columns: minmax(0, 1fr) minmax(450px, 1fr);
@@ -576,13 +576,13 @@ body:has(.story-sheet[open]) {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #eff4fb;
+  background: var(--surface);
 }
 .mock-pic > span:not(.scene) {
   display: grid;
   justify-items: center;
   gap: 14px;
-  color: #53718e;
+  color: var(--muted);
 }
 .mock-pic > .scene,
 .mock-pic > img {
@@ -599,7 +599,7 @@ body:has(.story-sheet[open]) {
   margin: 8px;
 }
 .mock-card small {
-  color: #67798f;
+  color: var(--muted);
 }
 .trade .composer [role='alert'] {
   color: #a83416;
@@ -981,8 +981,8 @@ body:has(.story-sheet[open]) {
   margin: 6px 0;
 }
 .trade .coach {
-  background: #eff5ff;
-  border: 1px solid #cfdef7;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
   font-size: 13px;
@@ -991,7 +991,7 @@ body:has(.story-sheet[open]) {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #1847a4;
+  color: var(--action);
 }
 .trade .coach summary {
   display: list-item;
@@ -1016,7 +1016,7 @@ body:has(.story-sheet[open]) {
   transition: none;
 }
 .trade .story-sheet .story-info .account-head {
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 @media (max-width: 640px) {
   .trade .scene-picks {
@@ -1032,7 +1032,7 @@ body:has(.story-sheet[open]) {
 
 .trade .source-breakdown {
   margin: 14px 0;
-  color: #4e6485;
+  color: var(--text);
 }
 .trade .source-breakdown summary {
   display: list-item;
@@ -1046,13 +1046,13 @@ body:has(.story-sheet[open]) {
 .trade .source-breakdown .progress button {
   border-radius: 8px;
   background: white;
-  border: 1px solid #dde5f5;
+  border: 1px solid var(--line);
   padding: 6px 9px;
-  color: #1e4482;
+  color: var(--text);
   font-size: 12px;
 }
 .trade .progress button[aria-pressed='true'] {
-  background: #1749ba;
+  background: var(--solid);
   color: white;
 }
 .trade .filters,
@@ -1071,7 +1071,7 @@ body:has(.story-sheet[open]) {
 }
 .compare :is(td, th) {
   padding: 13px;
-  border-bottom: 1px solid #e5eaf2;
+  border-bottom: 1px solid var(--line);
 }
 .trade .compare .text-link {
   white-space: normal;

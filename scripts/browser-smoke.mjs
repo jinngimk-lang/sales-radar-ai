@@ -114,6 +114,20 @@ async function main() {
         }
       throw Error('missing button ' + text)
     }
+    async function checkPalette(selector) {
+      const issues = await page.$$eval(selector, (elements) =>
+        elements.flatMap((el) => {
+          if (!el.offsetWidth || !el.offsetHeight) return []
+          const style = getComputedStyle(el)
+          const bad = ['backgroundColor', 'color'].some((key) => {
+            const channels = style[key].match(/\d+/g).slice(0, 3).map(Number)
+            return Math.max(...channels) - Math.min(...channels) > 10
+          })
+          return bad ? [el.tagName + '.' + el.className] : []
+        }),
+      )
+      if (issues.length) throw Error('non-neutral controls: ' + issues)
+    }
     for (const [slug, caption, stage] of [
       ['orbit', '充电', '虚拟主播'],
       ['cafe', '第二杯咖啡', '等第二杯'],
@@ -123,6 +137,7 @@ async function main() {
       await page.goto(BASE_URL + '/app/home?card=' + slug, { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('.story-sheet[open] .card-tools')
       const title = await page.$eval('.story-info h2', (e) => e.textContent)
+      await checkPalette('.story-info button, .story-info .profile i, .story-info a')
       if (!title.includes(caption)) throw Error('wrong shared card ' + slug)
       if (
         stage &&
@@ -153,6 +168,7 @@ async function main() {
     for (const side of ['正面', '侧面', '背面', '封面']) await click(side, '.slide-picks button')
     await click('用此模板发布')
     await page.waitForSelector('.uploads input')
+    await checkPalette('.composer button, .composer input, .coach')
     await page.keyboard.press('Escape')
     await click('精品咖啡')
     await click('精品烘焙商如何采购生豆？从一份透明度报告看起', '.story-title')
@@ -172,6 +188,21 @@ async function main() {
     await page.keyboard.press('Escape')
     await click('工业机器人', '.examples button')
     await page.waitForSelector('.result .details')
+    await page.mouse.move(0, 0)
+    await checkPalette(
+      '.launch, .publish-button, .tr-guide button, .result-title button, .number, .filter-tabs button, .details',
+    )
+    const consistent = await page.evaluate(() => {
+      const bg = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor
+      return (
+        bg('.tr-guide [aria-pressed=true]') === bg('.filter-tabs [aria-pressed=true]') &&
+        bg('.number') === bg('.details') &&
+        bg('.details') === bg('.ask-agent') &&
+        bg('.launch') === bg('.publish-button') &&
+        getComputedStyle(document.querySelector('.finder')).boxShadow === 'none'
+      )
+    })
+    if (!consistent) throw Error('inconsistent search and filter controls')
     await page.click('.details')
     await waitForBodyIncludes(page, '首次联系草稿')
     await page.keyboard.press('Escape')
@@ -227,6 +258,9 @@ async function main() {
           if (!ok) throw Error('clipped ' + width + ' ' + tab + ' ' + i)
           await page.click('.tr-nav details div button:nth-child(' + i + ')')
           await page.waitForSelector('dialog[open]', { timeout: 2500 })
+          await checkPalette(
+            'dialog[open] .wb-content button, dialog[open] .wb-tabs button, .trade-modal button',
+          )
           const bounds = await page.$eval('dialog[open]', (el) => {
             let r = el.getBoundingClientRect()
             return [
@@ -320,6 +354,7 @@ async function main() {
           checks: [
             'shared cards, ten scenes and three views, upload entry, company detail & draft language',
             'focused Agent and return from reference',
+            'neutral controls in search, cards, composer, dialogs and workbench',
             '72 menu windows over three main views at six sizes',
             'in-place legacy entry points, keyboard dismissals, English invitation',
             'target deduplication, pause, restore, carry-over and persistence',
