@@ -5,7 +5,8 @@ dist
 api/*.test.js
 trade/*.test.js
 .trade.local
-scripts
+scripts/*
+!scripts/catalog.ts
 *.tsbuildinfo
 vite.config.js
 vite.config.d.ts

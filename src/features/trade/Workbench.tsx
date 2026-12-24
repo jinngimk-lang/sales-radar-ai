@@ -21,6 +21,7 @@ import {
   updateCommercialTarget,
 } from '../../services/commercial-targets'
 import type { CustomerType, MarketResearchSession } from '../../types'
+import { gallery, problem } from './publishing'
 import './workbench.css'
 
 export const toolNames = {
@@ -832,6 +833,7 @@ export function Workbench(props: Props) {
           {tool === 'account' && (
             <>
               <h3>工作区设置</h3>
+              <Delegation />
               <div className="wb-block">
                 <h4>Agent 与行业规划</h4>
                 <p className="wb-meta">
@@ -890,5 +892,96 @@ export function Workbench(props: Props) {
         </div>
       </div>
     </dialog>
+  )
+}
+function Delegation() {
+  const [duration, setDuration] = useState('30')
+  const [expires, setExpires] = useState<string | null>()
+  const [token, setToken] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function change(action: 'grant' | 'revoke' | 'grant_status') {
+    if (
+      action === 'grant' &&
+      !confirm(
+        `持有令牌的 Agent 可${duration === 'ongoing' ? '持续' : `在 ${duration} 天内`}自动公开发帖，直至授权失效或撤销。旧令牌同时失效。确认授权？`,
+      )
+    )
+      return
+    setBusy(true)
+    setErr('')
+    try {
+      const result = await gallery<{ expires?: string; token?: string }>(action, {
+        consent: action === 'grant',
+        duration,
+      })
+      setExpires(result.expires || null)
+      setToken(result.token || '')
+    } catch (e) {
+      setErr(problem(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    void change('grant_status')
+  }, [])
+  return (
+    <section className="wb-block">
+      <h4>接入自己的 Agent</h4>
+      <p>
+        无需令牌即可浏览、找灵感和预览。一次授权后，Agent
+        可在有效期内自主发布，无需逐帖确认。令牌不能用于查看洽谈、下架或修改授权。请保留此浏览器的站点数据，以便管理授权。
+      </p>
+      <div className="tr-row">
+        <a className="text-link" href="/tako-agent.json" target="_blank" rel="noreferrer">
+          接口说明
+        </a>
+        <CopyButton value={location.origin + '/tako-agent.json'} label="复制接入地址" />
+      </div>
+      <label>
+        新令牌有效期{' '}
+        <select
+          aria-label="新令牌有效期"
+          value={duration}
+          onChange={(e) => setDuration(e.target.value)}
+        >
+          <option value="30">30 天</option>
+          <option value="365">1 年</option>
+          <option value="ongoing">长期，直到主动撤销</option>
+        </select>
+      </label>
+      <p>
+        {expires === 'ongoing'
+          ? '当前授权长期有效，可随时撤销'
+          : expires
+            ? '发布授权有效至 ' + new Date(expires).toLocaleString()
+            : expires === null
+              ? '尚未授权自动发布'
+              : ''}
+      </p>
+      {token && (
+        <div>
+          <p>令牌只显示一次，请保存在 Agent 的密钥设置中。</p>
+          <input aria-label="发布令牌" type="password" readOnly value={token} />
+          <CopyButton value={token} label="复制发布令牌" />
+        </div>
+      )}
+      <div className="wb-buttons">
+        <button
+          disabled={busy || expires === undefined}
+          className="tr-btn"
+          onClick={() => change('grant')}
+        >
+          {expires ? '更换令牌' : '授权自动发布'}
+        </button>
+        {expires && (
+          <button className="tr-btn" disabled={busy} onClick={() => change('revoke')}>
+            撤销授权
+          </button>
+        )}
+      </div>
+      {err && <p role="alert">{err}</p>}
+    </section>
   )
 }

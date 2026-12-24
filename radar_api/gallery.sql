@@ -23,3 +23,9 @@ REVOKE ALL ON radar_posts,radar_photos,radar_inquiries,radar_reports FROM PUBLIC
 GRANT SELECT,INSERT,UPDATE ON radar_posts,radar_inquiries TO radar_runtime;
 GRANT SELECT,INSERT,DELETE ON radar_photos TO radar_runtime;
 GRANT SELECT,INSERT ON radar_reports TO radar_runtime;
+
+CREATE TABLE IF NOT EXISTS radar_publish_grants (
+ owner text PRIMARY KEY, token_hash text UNIQUE NOT NULL, expires timestamptz NOT NULL
+);
+REVOKE ALL ON radar_publish_grants FROM PUBLIC;
+GRANT SELECT,INSERT,UPDATE,DELETE ON radar_publish_grants TO radar_runtime;

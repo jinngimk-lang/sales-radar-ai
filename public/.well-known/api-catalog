@@ -1,0 +1,19 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://sales-radar-ai.vercel.app/api/trade/feed",
+      "service-desc": [
+        {
+          "href": "https://sales-radar-ai.vercel.app/openapi.json",
+          "type": "application/vnd.oai.openapi+json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://sales-radar-ai.vercel.app/tako-agent.json",
+          "type": "application/json"
+        }
+      ]
+    }
+  ]
+}

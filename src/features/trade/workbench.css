@@ -42,25 +42,26 @@ body:has(.wb[open]) {
 }
 .wb-title {
   justify-content: space-between;
-  background: var(--ocean);
-  color: white;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   padding: 23px 27px;
 }
 .trade .wb-title h2 {
   font-size: 21px;
   line-height: 1.4;
-  color: white;
-}
-.wb-title > div svg {
-  color: #ffffff;
+  color: var(--ink);
 }
 .trade .wb-title > button {
   width: 36px;
   height: 36px;
-  background: #ffffff15;
-  border: 1px solid #ffffff28;
+  background: var(--surface);
+  border: 0;
   border-radius: 50%;
-  color: white;
+  color: var(--ink);
+}
+.trade .wb-title > button:hover {
+  background: var(--hover);
 }
 .trade .wb-tabs {
   padding: 0 25px;

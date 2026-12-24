@@ -15,8 +15,10 @@ export const stages = [
   '海上列车',
   '沙海巨兽',
   '企鹅车队',
+  '屋顶首映',
+  '机器人工坊',
 ]
-const lines = [
+export const lines = [
   '出发去月球，只能带一样东西',
   '霓虹亮起，谁还在用老办法',
   '列车穿过雪山，早餐刚好送到',
@@ -27,10 +29,14 @@ const lines = [
   '这个靠窗的位置，留给了行李',
   '谁把沙漠里的大家伙引来了',
   '最后一圈，维修站等它上场',
+  '今晚的首映，主角是你的作品',
+  '第一位试用者，自己也会组装',
 ]
 export function localPick(s: string, r: Role) {
   const match = (
     [
+      [/软件|应用|设计作品|视频|摄影|插画|SaaS|app\b|网站|助手|短片|独立开发/i, 10],
+      [/智能硬件|人形机器人|机械臂|机器人|具身|传感器|电路板|robot|sensor/i, 11],
       [/咖啡|可可|饮品|coffee|cocoa/i, 5],
       [/食品|饼干|零食|宠物|抹茶|茶叶|cookie|snack/i, 6],
       [/车|轮胎|轴承|机械|齿轮|电机|bearing|motor/i, 9],
@@ -78,14 +84,26 @@ function inspectPhoto(src: string, done: (text: string) => void) {
     img.onload = null
   }
 }
-type Suggestion = { stage: number; title: string; why: string }
+type Suggestion = {
+  stage: number
+  title: string
+  why: string
+  description?: string
+  headline?: string
+}
 export function SceneCoach({
   product,
   role,
   cover,
   stage,
   apply,
+  draft,
+  onIdea,
+  polish,
 }: {
+  draft: { title: string; description: string }
+  onIdea: (stage: number, line: string) => void
+  polish: (x: Suggestion) => void
   product: string
   role: Role
   cover?: string
@@ -143,12 +161,15 @@ export function SceneCoach({
   const chosen = news?.items.find((t) => t.id === choice)
   const idea = chosen?.stage ?? localPick(product, role)
   const label = role === 'seller' ? '新品' : role === 'buyer' ? '寻找货源' : '渠道合作'
+  useEffect(() => {
+    if (product.trim() && news) onIdea(idea, lines[idea])
+  }, [news, idea, cover, role])
   const [context, save] = useState('')
-  const scope = product + '|' + role
+  const scope = product + '|' + role + '|' + choice
   const turns = context === scope ? history : []
   async function ask() {
     if (!product.trim() || busy) return
-    const q = question.trim() || '给我一个意想不到、能突出商品用途的场景'
+    const q = question.trim() || '结合商品和近期报道策划封面，润色标题与合作说明'
     alert('')
     wait(true)
     try {
@@ -158,6 +179,7 @@ export function SceneCoach({
           role,
           term: product,
           inspiration: choice,
+          draft,
           stage,
           photo,
           question: q,
@@ -178,7 +200,7 @@ export function SceneCoach({
     <div className="coach">
       <b>
         <Bot size={18} />
-        TAKO Agent · 场景策划
+        TAKO Agent · 封面与文案
       </b>
       <p>{!product.trim() ? '输入产品名后自动推荐场景。' : stages[idea] + ' · ' + lines[idea]}</p>
       {photo && (
@@ -262,12 +284,17 @@ export function SceneCoach({
             <p>{q}</p>
             <strong>{answer.title}</strong>
             <p>{answer.why}</p>
+            {answer.headline && <b>{answer.headline}</b>}
+            {answer.description && <p>{answer.description}</p>}
             <button
               type="button"
               className="tr-btn"
-              onClick={() => apply(answer.stage, answer.title)}
+              onClick={() => {
+                apply(answer.stage, answer.title)
+                polish(answer)
+              }}
             >
-              采用「{stages[answer.stage]}」和标题
+              采用「{stages[answer.stage]}」和文案
             </button>
           </section>
         ))}
@@ -286,10 +313,10 @@ export function SceneCoach({
           disabled={!product.trim() || busy || !news}
           onClick={ask}
         >
-          {busy ? '策划中…' : turns.length ? '继续讨论' : '请 Agent 策划'}
+          {busy ? '策划中…' : turns.length ? '继续讨论' : '策划封面并润色'}
         </button>
         <p className="fine">
-          每次提问使用一次模型额度，提交品名、身份、偏好、图片色调与构图描述及所选报道。
+          每次提问使用一次模型额度，提交品名、草稿、身份、偏好、图片色调与构图描述及所选报道。
           {cover ? '图片和 Logo 留在本机，确认发布后才上传。' : '不会自动发布。'}
         </p>
         {err && <p role="alert">{err}</p>}

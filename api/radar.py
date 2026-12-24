@@ -20,7 +20,7 @@ from radar_api.agent import (
     prompt,
     reserve,
 )
-from radar_api.gallery import SLOTS, gallery
+from radar_api.gallery import SLOTS, automation, gallery
 from radar_api.inspiration import scan
 from radar_api.rooms import ROLES, Invalid, check, field, identifier, room
 
@@ -73,13 +73,14 @@ def error(text, status=400):
     return reply({"error": text}, status)
 
 
-def dispatch(op, b, ip):
+def dispatch(op, b, ip, authorization=""):
     if op == "config":
         return reply(dict(**config(), agent=config()))
     if op == "health":
         with connect() as db:
             db.execute("SELECT body,total FROM trade_rooms,trade_usage LIMIT 0")
             db.execute("SELECT id FROM radar_posts LIMIT 0")
+            db.execute("SELECT expires FROM radar_publish_grants LIMIT 0")
         return reply(
             {
                 "runtime": "python",
@@ -89,6 +90,34 @@ def dispatch(op, b, ip):
                 "revision": os.getenv("VERCEL_GIT_COMMIT_SHA", "local")[:12],
             }
         )
+    if op == "feed":
+        check(str(b.get("page", 0)).isdigit() and len(str(b.get("page", 0))) < 6)
+        with connect() as db:
+            data = gallery(
+                db,
+                {
+                    "action": "list",
+                    "query": b.get("q", ""),
+                    "topic": b.get("topic", ""),
+                    "page": int(b.get("page", 0)),
+                },
+                client_id(ip),
+            )
+        for item in data["items"]:
+            item.pop("mine", None)
+            item["path"] = "/app/home?card=" + item["id"]
+            item["photos"] = {
+                s: "/api/trade/photo?id=" + item["id"] + "&slot=" + s
+                for s in item["slots"]
+            }
+        return reply(
+            {**data, "agent": "/tako-agent.json", "examples": "/examples.json"}
+        )
+    if op == "automation":
+        if not limit(ip, "automation", 20):
+            return error("请求频繁", 429)
+        with connect() as db:
+            return reply(automation(db, b, client_id(ip), authorization))
     if op in ("rooms", "gallery", "photo"):
         if op == "photo":
             check(b.get("slot") in SLOTS)
@@ -184,16 +213,19 @@ async def radar(request: Request, path: str):
     if op == "scan":
         op = "market"
     try:
-        if request.headers.get("sec-fetch-site") == "cross-site":
+        if request.headers.get("sec-fetch-site") == "cross-site" and op not in (
+            "feed",
+            "photo",
+        ):
             return error("请在本站操作", 403)
-        if request.method == "GET" and op in ("health", "photo"):
+        if request.method == "GET" and op in ("health", "photo", "feed"):
             b = dict(request.query_params)
         elif (
             request.method == "POST"
             and request.headers.get("content-type", "").startswith("application/json")
             and op != "photo"
         ):
-            cap = 3700000 if op == "gallery" else 32768
+            cap = 3700000 if op in ("gallery", "automation") else 32768
             raw = await request.body()
             if len(raw) > cap:
                 return error("内容过大，请缩小图片", 413)
@@ -207,6 +239,7 @@ async def radar(request: Request, path: str):
             b,
             request.headers.get("x-real-ip")
             or (request.client.host if request.client else "local"),
+            request.headers.get("authorization", "") if op == "automation" else "",
         )
     except Invalid as e:
         return error(str(e))

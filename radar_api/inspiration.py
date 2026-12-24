@@ -5,6 +5,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from urllib.parse import urlparse
@@ -20,9 +21,22 @@ feeds = {
     "影视": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
     "动漫": "https://news.google.com/rss/search?q=anime+when:7d&hl=en-US&gl=US&ceid=US:en",
     "航天": "https://www.nasa.gov/feed/",
+    "网络文化": "https://news.google.com/rss/search?q=viral+meme+when:7d&hl=en-US&gl=US&ceid=US:en",
     "时事": "https://feeds.bbci.co.uk/news/world/rss.xml",
 }
 links = [
+    (
+        "人工智能|应用|助手|软件|SaaS|app|AI|网站|独立开发|数字产品|创作|短片|剪辑|设计作品|视频|插画|摄影",
+        "ai|apps|software|streaming|anime|manga|movie|film|cinema|premiere|art|animation|meme",
+        10,
+        "把观众变成第一批试用者，投影真实界面，展示作品解决的一个具体问题。",
+    ),
+    (
+        "硬件|具身|机器人|机械臂|电路板|传感器|robot|sensor|模组|芯片",
+        "robot|robotics|chip|hardware|factory|machine|semiconductor|engineering|automation",
+        11,
+        "让机器人当第一位质检员，展示装配与使用的关键细节。",
+    ),
     (
         "咖啡|饮料|茶叶|coffee|tea|可可",
         "coffee|cafe|barista|drink|coffeehouse|espresso|roast",
@@ -138,20 +152,66 @@ def parse(content, name, now):
 
 
 def matches(product, items):
+    # Match the most specific use case first. Multiple outlets and freshness
+    # break ties. This reflects the feeds we actually read, not global views.
     options = []
-    for news in items:
-        for rank, (product_re, news_re, index, why) in enumerate(links):
-            if re.search(
-                r"(?<![a-z])(?:" + product_re + r")(?![a-z])", product, re.IGNORECASE
-            ) and re.search(
-                r"\b(?:" + news_re + r")(?:s|es|ing|ed)?\b",
-                news["title"],
-                re.IGNORECASE,
-            ):
-                options.append((rank, dict(**news, stage=index, why=why)))
-                break
+    common = {
+        "that",
+        "this",
+        "with",
+        "from",
+        "what",
+        "into",
+        "more",
+        "than",
+        "about",
+        "their",
+        "after",
+        "will",
+        "over",
+        "they",
+        "when",
+        "your",
+        "been",
+        "have",
+    }
+    topics = [
+        set(re.findall(r"[a-z0-9]{4,}", n["title"].lower())) - common for n in items
+    ]
+    rules = [
+        (re.compile(r"\b(" + terms + r")(?:s|es|ing|ed)?\b", re.IGNORECASE), stage, why)
+        for pattern, terms, stage, why in links
+        if re.search(r"(?<![a-z])(?:" + pattern + r")(?![a-z])", product, re.IGNORECASE)
+    ]
+    literal = re.compile(
+        r"(?<![a-z])" + re.escape(product.strip()) + r"(?![a-z])", re.IGNORECASE
+    )
+    for news, words in zip(items, topics):
+        candidates = []
+        for terms, stage, why in rules:
+            hits = len(set(terms.findall(news["title"].lower())))
+            if hits:
+                candidates.append((hits, stage, why))
+        direct = len(product.strip()) >= 3 and literal.search(news["title"])
+        if direct and not candidates:
+            candidates.append(
+                (1, 4, "用直播间呈现报道里提到的同类产品，示范一个真实的使用场景。")
+            )
+        if not candidates:
+            continue
+        hits, stage, why = max(candidates, key=lambda c: c[0])
+        sources = {
+            n["source"]
+            for n, t in zip(items, topics)
+            if n.get("source") and len(words & t) >= 2
+        }
+        date = (
+            datetime.fromisoformat(news["date"]).timestamp() if news.get("date") else 0
+        )
+        score = (hits + int(bool(direct)), len(sources), date)
+        options.append((score, dict(**news, stage=stage, why=why)))
     results = []
-    for _, item in sorted(options, key=lambda pair: pair[0]):
+    for _, item in sorted(options, key=lambda pair: pair[0], reverse=True):
         if not any(
             r["stage"] == item["stage"] or r["title"] == item["title"] for r in results
         ):

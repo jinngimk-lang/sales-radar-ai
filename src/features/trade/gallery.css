@@ -82,7 +82,7 @@
   color: var(--fog);
 }
 .trade .board-head .examples button:hover {
-  color: white;
+  color: var(--ink);
   text-decoration: underline;
 }
 .trade .board-head .model-choice {
@@ -1103,4 +1103,73 @@ body:has(.story-sheet[open]) {
   .trade .compact .due {
     grid-column: 1/-1;
   }
+}
+
+.trade .studio-thumb {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: 8px;
+  background: url('/gallery/studio.webp') 0 0/200% 100%;
+}
+.trade .scene:is(.scene-10, .scene-11) {
+  background-size: 200% 100%;
+  background-position: left;
+}
+.trade .scene.scene-11,
+.trade .studio-thumb.scene-11 {
+  background-position: right;
+}
+.trade .scene-10 i {
+  left: 49.75%;
+  bottom: 35.4%;
+  height: 33%;
+  align-items: center;
+  width: 74.5% !important;
+}
+.trade .scene-10 i img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  margin: auto;
+  filter: none;
+  border-radius: 0;
+}
+.trade .scene-10 i:before,
+.trade .scene-10 i:after {
+  display: none;
+}
+.trade .scene-11 i {
+  left: 54%;
+  bottom: 28%;
+  height: 42%;
+}
+.trade .vision-options {
+  margin-bottom: 12px;
+  gap: 5px;
+}
+.trade .vision-options button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.trade .scene .cover-headline {
+  position: absolute;
+  bottom: 7%;
+  left: 5%;
+  max-width: 90%;
+  font-size: 4.2cqw;
+  white-space: normal;
+  text-align: left;
+  font-weight: 700;
+  padding: 1.5% 3%;
+  color: white;
+  background: #161616ad;
+  border-radius: 2cqw;
+  line-height: 1.45;
+}
+.trade .poster .cover-headline {
+  bottom: 15%;
+}
+.trade .scene i:before {
+  animation: none;
 }

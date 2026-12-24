@@ -149,12 +149,25 @@ async function main() {
     }
     await page.goto(BASE_URL + '/app/home', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('.story-card')
+    await page.waitForFunction(() => document.querySelector('img.wordmark')?.naturalWidth)
+    if (
+      !(await page.evaluate(() =>
+        ['.sky', '.tr-nav'].every(
+          (s) =>
+            getComputedStyle(document.querySelector(s)).backgroundColor === 'rgb(255, 255, 255)',
+        ),
+      ))
+    )
+      throw Error('expected white navigation')
+    await checkPalette('.tr-nav button, .board-head button, .board-head h1')
     if (await page.$('aside nav')) throw Error('legacy nav')
     await page.click('.poster')
     await page.waitForSelector('.slide-picks')
     for (const stage of [
       '虚拟主播',
       '等第二杯',
+      '屋顶首映',
+      '机器人工坊',
       '猫店长',
       '海上列车',
       '沙海巨兽',
@@ -170,7 +183,7 @@ async function main() {
     await page.waitForSelector('.uploads input')
     await checkPalette('.composer button, .composer input, .coach')
     await page.keyboard.press('Escape')
-    await click('精品咖啡')
+    await page.select('[aria-label="行业筛选"]', '精品咖啡')
     await click('精品烘焙商如何采购生豆？从一份透明度报告看起', '.story-title')
     await waitForBodyIncludes(page, '首次联系草稿')
     await click('生成中文')
@@ -189,6 +202,14 @@ async function main() {
     await click('工业机器人', '.examples button')
     await page.waitForSelector('.result .details')
     await page.mouse.move(0, 0)
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a instanceof CSSTransition)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+    )
     await checkPalette(
       '.launch, .publish-button, .tr-guide button, .result-title button, .number, .filter-tabs button, .details',
     )
@@ -352,7 +373,7 @@ async function main() {
         {
           ok: true,
           checks: [
-            'shared cards, ten scenes and three views, upload entry, company detail & draft language',
+            'shared cards, twelve scenes and three views, upload entry, company detail & draft language',
             'focused Agent and return from reference',
             'neutral controls in search, cards, composer, dialogs and workbench',
             '72 menu windows over three main views at six sizes',

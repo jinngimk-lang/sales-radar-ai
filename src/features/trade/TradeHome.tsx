@@ -492,7 +492,7 @@ export function TradeHome() {
           <div className="wrap">
             <button className="tr-logo" onClick={() => go('discover')}>
               <img src="/tako.png" alt="" />
-              TAKO
+              <img className="wordmark" src="/tako-wordmark.svg" alt="TAKO" />
             </button>
             {page === 'rooms' && english ? (
               <nav lang="en">

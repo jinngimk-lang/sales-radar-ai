@@ -3,248 +3,39 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  Layers,
+  SlidersHorizontal,
   Images,
   Plus,
   X,
-  Globe2,
+  ChevronDown,
   ScanLine,
   Camera,
   Check,
 } from 'lucide-react'
-import { CopyButton, DetailBody, read, write, identity } from './components'
-import { plan, shortlist, type Account, type Plan, type Role, roles } from './planner'
+import { CopyButton, DetailBody, read, write } from './components'
+import { plan, type Plan, type Role, roles } from './planner'
 import { pictures, slots, type Slot, type Listing, gallery, resize, problem } from './publishing'
 import './gallery.css'
 
-const art = (key: string) => '/gallery/' + key + '.webp'
-import { stages, SceneCoach, localPick } from './SceneCoach'
+import { art, editorials, sample, cardSlug, type Pair, type Story } from './editorials'
+import { stages, SceneCoach, localPick, lines } from './SceneCoach'
+const industries = [
+  '精品咖啡',
+  '工业制造',
+  '新能源',
+  '家居设计',
+  '户外生活',
+  '食品原料',
+  '软件与服务',
+  '内容创作',
+  '机器人与硬件',
+  '其他',
+]
 const labels = { seller: '卖家供应', buyer: '买家求购', broker: '中间商撮合' }
-type Pair = { a: Account; p: Plan }
-type Story = {
-  id: string
-  product: string
-  title: string
-  tag: string
-  author: string
-  cover: string
-  category: string
-  stage?: number
-  scale?: number
-  logo?: string
-  caption?: string
-  pair?: Pair
-  post?: Listing
-  slides?: [string, string][]
-}
-const coffees = shortlist(plan('咖啡生豆', 'broker'))
-const robots = shortlist(plan('工业机器人', 'broker'))
-const solar = shortlist(plan('光伏组件', 'broker'))
-function card(a: Account, product: string, title: string, img: string, category: string): Story {
-  const p = plan(
-    product,
-    a.side === 'buyer' ? 'seller' : a.side === 'supplier' ? 'buyer' : 'broker',
-  )
-  return {
-    id: identity(a),
-    title,
-    product,
-    cover: art(img),
-    author: a.name,
-    pair: { a, p },
-    tag: a.side === 'buyer' ? '采购方向' : a.side === 'supplier' ? '供货方向' : '渠道合作',
-    category,
-  }
-}
-const coffee = (index: number, title: string, img: string) =>
-  card(coffees[index], '咖啡生豆', title, img, '精品咖啡')
-const sample: Story = {
-  id: 'orbit',
-  title: '她只需要充电，为什么还在直播间里留了一袋咖啡？',
-  product: '咖啡豆',
-  tag: '场景模板',
-  author: 'TAKO 设计室',
-  category: '创意展示',
-  stage: 4,
-  scale: 37,
-  logo: 'orbit',
-  cover: art('orbit0'),
-  slides: ['正面', '侧面', '背面'].map((s, i) => [s, art('orbit' + i)]),
-}
-const guides = [
-  ['家具', '一把弧形单椅，怎样找到酒店和软装采购商？', '家居设计', 3],
-  ['帐篷', '户外帐篷选品，先把使用场景讲清楚', '户外生活', 6],
-  ['轴承', '工业轴承找配套厂，询价单里需要哪些数据？', '工业制造', 5],
-  ['保温杯', '从杯身到提手，定制礼品怎么谈打样？', '家居设计', 4],
-  ['抹茶', '从茶园到饮品店，抹茶原料有哪些渠道？', '食品原料', 9],
-  ['芯片', '芯片采购怎么核对封装与兼容性？', '工业制造', 7],
-  ['面料', '家居面料打样，如何说明手感和色差？', '家居设计', 8],
-  ['香薰', '香氛包装怎样与渠道商一起选型？', '家居设计', 10],
-  ['储能电池', '工商业储能配套，先联系谁？', '新能源', 11],
-] as const
-const topics: Story[] = guides.map(([product, title, category, id]) => ({
-  id: product,
-  product,
-  title,
-  category,
-  author: 'TAKO 选品指南',
-  cover: art('item' + id),
-  tag: '行业指南',
-}))
-const ideas = [
-  [
-    '雨停了，第二杯咖啡还在等谁？',
-    '咖啡豆',
-    '精品咖啡',
-    5,
-    -1,
-    31,
-    '一束花、两个杯子、一张空椅子。用一包咖啡给故事留一个可能的结局。',
-  ],
-  [
-    '店长亲自过秤，只为确认盒里有没有自己的那块',
-    '抹茶曲奇',
-    '食品原料',
-    6,
-    2,
-    45,
-    '做伴手礼可以让包装上的猫和称重的店长对视。翻到下一张，给买家看清包装细节。',
-  ],
-  [
-    '海上列车只卖一张票，行李却坐了个靠窗位',
-    '旅行箱',
-    '户外生活',
-    7,
-    4,
-    42,
-    '让粉色旅行箱占据邻座。用旅途中的安静一刻介绍旅行装备。',
-  ],
-  [
-    '沙漠里开了一瓶香水，第一位顾客有点大',
-    '香水',
-    '家居设计',
-    8,
-    1,
-    35,
-    '沙丘上的巨兽循香而来。用尺度反差把看不见的香气变成一个画面。',
-  ],
-  [
-    '最后一圈，维修站等的就是这颗轴承',
-    '轴承',
-    '工业制造',
-    9,
-    5,
-    40,
-    '把藏在机器里的零件送到领奖台。客户可以继续查看型号、尺寸和交期。',
-  ],
-  [
-    '月球上没有便利店，出发前带上这只水杯',
-    '保温杯',
-    '户外生活',
-    0,
-    0,
-    46,
-    '把日常用品放在不寻常的使用场景里，突出便携和随行感。',
-  ],
-  [
-    '整座城市都在联网，我把雨声录进了磁带',
-    '随身听',
-    '家居设计',
-    1,
-    3,
-    46,
-    '用霓虹都市映衬旧式随身听，连接两种时代的音乐记忆。',
-  ],
-  [
-    '列车没有开往昨天的车票，磁带却能倒带',
-    '随身听',
-    '家居设计',
-    2,
-    3,
-    43,
-    '把窗外的风景倒过来，配一段旅途中的声音。',
-  ],
-  [
-    '穿过雨林才发现，背包里最值钱的还是水',
-    '保温杯',
-    '户外生活',
-    3,
-    0,
-    44,
-    '铺好探险的故事，再给经销商展示杯盖、提环与包装。',
-  ],
-] as const
-const showcases: Story[] = ideas.map(([title, product, category, stage, i, scale, caption]) => ({
-  ...sample,
-  id: 'concept' + stage,
-  title,
-  product,
-  category,
-  stage,
-  scale,
-  caption,
-  ...(i < 0
-    ? {}
-    : {
-        cover: art('prop' + i),
-        logo: undefined,
-        slides: [['商品图' as string, art('prop' + i)] as [string, string]],
-      }),
-}))
-const original = [
-  sample,
-  showcases[0],
-  showcases[1],
-  showcases[2],
-  showcases[3],
-  coffee(0, '精品烘焙商如何采购生豆？从一份透明度报告看起', 'bean0'),
-  card(robots[3], '工业机器人', '英雄们都下班了，谁还在给盾牌装星星？', 'lab', '工业制造'),
-  coffee(1, '生豆样品送到哪里？瑞士团队公布了收样地点', 'item1'),
-  card(solar[0], '光伏组件', '屋顶光伏除了组件，还能配套卖什么？', 'item2', '新能源'),
-  ...showcases.slice(4, 7),
-  topics[0],
-  topics[1],
-  coffee(2, '丹麦烘焙团队怎么为浓缩拼配选择生豆？', 'bean4'),
-  topics[2],
-  topics[3],
-  coffee(3, '沿着产区和现货清单，找北欧生豆进口渠道', 'bean2'),
-  ...showcases.slice(7),
-  topics[4],
-  topics[5],
-  coffee(9, '从欧洲仓库的生豆清单开始，怎样索样和杯测？', 'bean1'),
-  topics[7],
-  coffee(4, '如何按仓库位置筛选进口咖啡生豆？', 'bean3'),
-  topics[6],
-  topics[8],
-  coffee(5, '从产地到烘焙厂，直接贸易如何衔接运输？', 'bean5'),
-  coffee(6, '生豆也能进入食品原料供应链', 'bean7'),
-  coffee(7, '从巴西出口到各地进口团队，怎么找对接方？', 'bean6'),
-  coffee(8, '单一产地咖啡与按单烘焙', 'bean8'),
-]
-const firstRow = [
-  sample,
-  showcases[0],
-  original.find((x) => x.pair?.a.name === 'KUKA')!,
-  showcases[1],
-  showcases[2],
-  showcases[3],
-  original.find((x) => x.pair?.a.name === 'Counter Culture Coffee')!,
-  showcases[6],
-  showcases[5],
-  showcases[4],
-]
-const editorials = [...firstRow, ...original.filter((x) => !firstRow.includes(x))]
-// Only a public listing ID or editorial slug belongs in a share link.
-function cardSlug(item: Story) {
-  if (item.post) return item.id
-  if (item.id === 'concept5') return 'cafe'
-  if (item.cover === art('lab')) return 'workshop'
-  return item.pair ? item.cover.slice('/gallery/'.length, -5) : item.id
-}
 function cardLink(item: Story, stage: number) {
   const url = new URL('/app/home', location.origin)
   url.searchParams.set('card', cardSlug(item))
-  if (item.tag === '场景模板' && stage !== item.stage) url.searchParams.set('scene', String(stage))
+  if (item.tag === '创意示例' && stage !== item.stage) url.searchParams.set('scene', String(stage))
   return url.href
 }
 function story(post: Listing): Story {
@@ -272,16 +63,21 @@ function Stage({
   index,
   size = 37,
   logo,
+  headline,
 }: {
   src: string
   index: number
   size?: number
   logo?: string
+  headline?: string
 }) {
   return (
     <span
       className={'scene scene-' + index}
-      style={{ backgroundImage: index < 0 ? 'none' : 'url(' + art('stage' + index) + ')' }}
+      style={{
+        backgroundImage:
+          index < 0 ? 'none' : 'url(' + art(index > 9 ? 'studio' : 'stage' + index) + ')',
+      }}
     >
       {index < 0 ? (
         <img className="raw-photo" src={src} alt="原图" />
@@ -290,6 +86,7 @@ function Stage({
           <img alt="场景中的商品" src={src} />
         </i>
       )}
+      {headline && index >= 0 && <span className="cover-headline">{headline}</span>}
       {logo && (
         <span className="brand-slot">
           {logo === 'orbit' ? (
@@ -386,7 +183,13 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
         aria-label={large ? '还原图片' : '放大图片'}
       >
         {slide === 0 && (stage >= 0 || item.logo) ? (
-          <Stage src={item.cover} index={stage} size={item.scale} logo={item.logo} />
+          <Stage
+            src={item.cover}
+            index={stage}
+            size={item.scale}
+            logo={item.logo}
+            headline={item.post?.headline}
+          />
         ) : (
           <img alt={images[slide][0]} src={images[slide][1]} />
         )}
@@ -434,9 +237,18 @@ function Scenes({
 }) {
   return (
     <div className="scene-picks">
-      {(original ? [-1, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3] : [4, 5, 6, 7, 8, 9, 0, 1, 2, 3]).map((i) => (
+      {(original
+        ? [-1, 4, 5, 10, 11, 6, 7, 8, 9, 0, 1, 2, 3]
+        : [4, 5, 10, 11, 6, 7, 8, 9, 0, 1, 2, 3]
+      ).map((i) => (
         <button type="button" key={i} onClick={() => onChange(i)} aria-pressed={value === i}>
-          {i >= 0 ? <img alt="" src={art('stage' + i)} /> : <Camera />}
+          {i >= 10 ? (
+            <span className={'studio-thumb scene-' + i} />
+          ) : i >= 0 ? (
+            <img alt="" src={art('stage' + i)} />
+          ) : (
+            <Camera />
+          )}
           {stages[i] || '原图'}
         </button>
       ))}
@@ -461,6 +273,7 @@ export function Gallery(props: Props) {
   const [selected, open] = useState<Story>()
   const [stage, setStage] = useState(0)
   const [category, filter] = useState('推荐')
+  const [industry, setIndustry] = useState('')
   const [posts, setPosts] = useState<Story[]>([])
   const [bookmarks, mark] = useState<string[]>(() => read('stories', []))
   const [muted, hide] = useState<string[]>(() => read('hidden-posts', []))
@@ -476,6 +289,7 @@ export function Gallery(props: Props) {
   const query = mode === 'search' ? props.product : ''
   useEffect(() => {
     filter('推荐')
+    setIndustry('')
     next(0)
     open(undefined)
   }, [mode, query])
@@ -491,6 +305,7 @@ export function Gallery(props: Props) {
       page,
       query,
       mine,
+      topic: mode === 'home' ? industry : '',
       ids: mode === 'saved' ? bookmarks : undefined,
     })
       .then((r) => {
@@ -513,7 +328,7 @@ export function Gallery(props: Props) {
     return () => {
       live = false
     }
-  }, [refresh, page, query, mine, mode])
+  }, [refresh, page, query, mine, mode, industry])
   const pick = (x: Story) => {
     notify('')
     ask(false)
@@ -535,7 +350,7 @@ export function Gallery(props: Props) {
       else {
         pick(item)
         const override = Number(params.get('scene') ?? -1)
-        if (item.tag === '场景模板' && Number.isInteger(override) && stages[override])
+        if (item.tag === '创意示例' && Number.isInteger(override) && stages[override])
           setStage(override)
       }
       setShared(null)
@@ -562,12 +377,17 @@ export function Gallery(props: Props) {
     mark(ids)
     write('stories', ids)
   }
-  const community = posts.filter((x) => !muted.includes(x.id))
+  const community = posts.filter(
+    (x) =>
+      !muted.includes(x.id) &&
+      (!mine || x.post?.mine) &&
+      (mode !== 'home' || !industry || x.post?.topic === industry),
+  )
   const pool =
     mode === 'home'
-      ? (mine ? community : [...community, ...editorials]).filter(
-          (x) => category === '推荐' || mine || x.category === category || x.tag === category,
-        )
+      ? category === '推荐'
+        ? [...community, ...editorials.filter((x) => !industry || x.category === industry)]
+        : community
       : mode === 'search'
         ? community
         : [...community, ...editorials.filter((x) => !x.pair)].filter(isSaved)
@@ -633,35 +453,38 @@ export function Gallery(props: Props) {
     <>
       {mode === 'home' && (
         <div className="channel-bar">
-          <div className="channels">
-            {[
-              '推荐',
-              '社区发布',
-              '场景模板',
-              '精品咖啡',
-              '工业制造',
-              '新能源',
-              '家居设计',
-              '户外生活',
-              '食品原料',
-              '我的发布',
-            ].map((c) => (
+          <div className="channels" role="group" aria-label="内容来源">
+            {['推荐', '社区发布', '我的发布'].map((c) => (
               <button
                 key={c}
                 aria-pressed={category === c}
                 onClick={() => {
                   filter(c)
                   next(0)
+                  setIndustry('')
                 }}
               >
                 {c}
               </button>
             ))}
           </div>
-          <button className="studio-link" onClick={() => studio(-1)}>
-            <Layers size={16} />
-            制作卡片
-          </button>
+          <label className="feed-topic">
+            <SlidersHorizontal size={15} />
+            <select
+              aria-label="行业筛选"
+              value={industry}
+              onChange={(e) => {
+                setIndustry(e.target.value)
+                next(0)
+              }}
+            >
+              <option value="">全部行业</option>
+              {industries.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            <ChevronDown size={14} />
+          </label>
         </div>
       )}
       {mode !== 'home' && !!pool.length && (
@@ -704,11 +527,20 @@ export function Gallery(props: Props) {
                 }}
               >
                 {x.stage !== undefined && (x.stage >= 0 || x.logo) ? (
-                  <Stage src={x.cover} index={x.stage} size={x.scale} logo={x.logo} />
+                  <Stage
+                    src={x.cover}
+                    index={x.stage}
+                    size={x.scale}
+                    logo={x.logo}
+                    headline={x.post?.headline}
+                  />
                 ) : (
                   <img loading={index < 10 ? 'eager' : 'lazy'} alt={x.title} src={x.cover} />
                 )}
-                <span className="post-tag">{x.tag}</span>
+                <span className="post-tag">
+                  {x.tag}
+                  {x.post?.automated ? ' · Agent' : ''}
+                </span>
                 {x.slides && !x.logo && <Images className="multi" size={18} />}
                 {(!x.post || x.stage !== -1) && <span className="illustrated">场景示意</span>}
               </button>
@@ -718,8 +550,10 @@ export function Gallery(props: Props) {
               <div className="author-line">
                 {x.pair?.a.image ? (
                   <img src={x.pair.a.image} alt="" />
+                ) : x.post || x.pair ? (
+                  <i>{x.author.slice(0, 1)}</i>
                 ) : (
-                  <i>{x.post ? x.author.slice(0, 1) : <Globe2 size={14} />}</i>
+                  <img className="tako-author" src="/tako.png" alt="TAKO" />
                 )}
                 <span>{x.author}</span>
                 {bookmark(x)}
@@ -731,7 +565,18 @@ export function Gallery(props: Props) {
       {mode === 'home' && !pool.length && !busy && !error && (
         <div className="blank">
           <Camera />
-          <h3>{mine ? '你还没有发布图文' : '还没有符合条件的发布'}</h3>
+          <h3>{industry ? '该行业暂无发布' : mine ? '你还没有发布图文' : '社区暂无发布'}</h3>
+          {industry && (
+            <button
+              className="tr-btn"
+              onClick={() => {
+                setIndustry('')
+                next(0)
+              }}
+            >
+              清除筛选
+            </button>
+          )}
           <button className="tr-btn blue" onClick={() => studio(-1)}>
             发布供需
           </button>
@@ -749,6 +594,7 @@ export function Gallery(props: Props) {
             <div className="tr-between">
               <b>
                 {item.tag} · {item.product}
+                {item.post?.automated ? ' · Agent 代发' : ''}
               </b>
               <div className="card-tools">
                 <CopyButton value={cardLink(item, stage)} label="复制链接" />
@@ -853,7 +699,7 @@ export function Gallery(props: Props) {
                 )}
                 {issue && <p role="status">{issue}</p>}
               </>
-            ) : item.tag === '场景模板' ? (
+            ) : item.tag === '创意示例' ? (
               <>
                 <p>
                   {stage !== item.stage
@@ -881,7 +727,7 @@ export function Gallery(props: Props) {
                 <p className="fine">行业探索建议，配图为示意。没有对应在售商品。</p>
               </>
             )}
-            {item.tag !== '场景模板' && (
+            {item.tag !== '创意示例' && (
               <div className="story-cta">
                 <button className="tr-btn soft" onClick={() => run(item.product, role)}>
                   <ScanLine />
@@ -915,6 +761,7 @@ export function Gallery(props: Props) {
             props.close()
             open(undefined)
             filter('我的发布')
+            setIndustry('')
             next(0)
             reload((n) => n + 1)
           }}
@@ -949,13 +796,52 @@ function Composer({
   const [as, setRole] = useState(role)
   const [title, rename] = useState('')
   const cover = slots.find((s) => photos[s])
+  const [description, describe] = useState('')
+  const [headline, caption] = useState('')
+  const [predictions, predict] = useState<string[]>([])
+  const [scanning, scan] = useState(false)
+  const [visualError, failure] = useState(false)
+  const [autoLabel, markAuto] = useState(true)
+  const coverData = cover && cover !== 'company' ? photos[cover] : undefined
+  const inferred = useRef('')
+  useEffect(() => {
+    let live = true
+    predict([])
+    failure(false)
+    scan(!!coverData)
+    if (coverData) {
+      import('./vision')
+        .then((v) => v.recognize(coverData))
+        .then((options) => {
+          if (!live) return
+          predict(options)
+          const previous = inferred.current
+          inferred.current = options[0] || ''
+          setProduct((current) => (!current || current === previous ? options[0] || '' : current))
+        })
+        .catch(() => {
+          if (live) failure(true)
+        })
+        .finally(() => {
+          if (live) scan(false)
+        })
+    }
+    return () => {
+      live = false
+    }
+  }, [coverData])
+  useEffect(() => {
+    if (!manual && coverData && product.trim()) {
+      choose(localPick(product, as))
+      if (autoLabel) caption('')
+    }
+  }, [product, as, manual, coverData])
   async function upload(s: Slot, file: File) {
     wait(true)
     alert('')
     try {
       const data = await resize(file)
       set((x) => ({ ...x, [s]: data }))
-      if (!manual && s !== 'company') choose(localPick(product || file.name, as))
     } catch (e) {
       alert(problem(e))
     } finally {
@@ -972,6 +858,7 @@ function Composer({
       ...form,
       role: as,
       title,
+      headline: stage >= 0 ? headline : '',
       stage,
       scale: size,
       slots: slots.filter((s) => !!photos[s]),
@@ -1009,16 +896,28 @@ function Composer({
             cover: photos[cover!]!,
             slides: review.slots.map((s) => [pictures[s], photos[s]!]),
           }}
-          stage={stage}
+          stage={review.stage}
         />
       ) : (
         <div className="cover-preview">
           <div className="mock-card">
             <div className="mock-pic">
               {cover ? (
-                <Stage src={photos[cover]!} index={stage} size={size} logo={logo} />
+                <Stage
+                  src={photos[cover]!}
+                  index={stage}
+                  size={size}
+                  logo={logo}
+                  headline={headline}
+                />
               ) : stage >= 0 ? (
-                <Stage src={sample.cover} index={stage} size={size} logo={logo || 'orbit'} />
+                <Stage
+                  src={sample.cover}
+                  index={stage}
+                  size={size}
+                  logo={logo || 'orbit'}
+                  headline={headline}
+                />
               ) : (
                 <span>
                   <Camera />
@@ -1147,49 +1046,28 @@ function Composer({
               placeholder="例如 咖啡生豆"
             />
           </label>
-          <SceneCoach
-            product={product}
-            role={as}
-            cover={cover ? photos[cover] : undefined}
-            stage={stage}
-            apply={(i, t) => {
-              choose(i)
-              lock(true)
-              if (t) rename(t)
-            }}
-          />
-          <h4>封面场景</h4>
-          <Scenes
-            value={stage}
-            onChange={(i) => {
-              lock(true)
-              choose(i)
-            }}
-            original
-          />
-          {stage >= 0 && (
-            <label>
-              商品大小 · {size}%
-              <input
-                type="range"
-                min="22"
-                max="60"
-                value={size}
-                onChange={(e) => scale(Number(e.target.value))}
-              />
-            </label>
+          {scanning && (
+            <p className="fine" role="status">
+              正在本机识别图片，可直接填写品名…
+            </p>
           )}
-
-          <label>
-            发布主体
-            <input
-              required
-              name="byline"
-              maxLength={40}
-              defaultValue=""
-              placeholder="公司、团队或个人称呼"
-            />
-          </label>
+          {visualError && <p className="fine">本机识别暂不可用，请手动填写品名。</p>}
+          {!!predictions.length && (
+            <div className="tr-row vision-options">
+              <small>识别候选</small>
+              {predictions.map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  aria-pressed={s === product}
+                  className={'tr-btn ' + (s === product ? 'blue' : '')}
+                  onClick={() => setProduct(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
           <label>
             标题
             <input
@@ -1211,10 +1089,94 @@ function Composer({
             合作说明
             <textarea
               name="description"
+              value={description}
+              onChange={(e) => describe(e.target.value)}
               required
               maxLength={1200}
               rows={4}
               placeholder="写明规格、地区、数量和交期。联系可通过站内洽谈。"
+            />
+          </label>
+          <SceneCoach
+            draft={{ title, description }}
+            onIdea={(idea, line) => {
+              if (!review && !manual && coverData) {
+                choose(idea)
+                if (autoLabel) caption(line)
+              }
+            }}
+            polish={(answer) => {
+              if (answer.description) describe(answer.description)
+              if (answer.headline) {
+                caption(answer.headline)
+                markAuto(false)
+              }
+            }}
+            product={product}
+            role={as}
+            cover={cover ? photos[cover] : undefined}
+            stage={stage}
+            apply={(i, t) => {
+              choose(i)
+              if (autoLabel) caption(lines[i] || '')
+              lock(true)
+              if (t) rename(t)
+            }}
+          />
+          {stage >= 0 && (
+            <label>
+              封面短句（可选）
+              <input
+                value={headline}
+                maxLength={28}
+                onChange={(e) => {
+                  caption(e.target.value)
+                  markAuto(false)
+                }}
+                placeholder="留空仅展示商品与 Logo"
+              />
+            </label>
+          )}
+          <h4>封面场景</h4>
+          <Scenes
+            value={stage}
+            onChange={(i) => {
+              lock(true)
+              choose(i)
+              if (autoLabel) caption('')
+            }}
+            original
+          />
+          {stage >= 0 && stage !== 10 && (
+            <label>
+              商品大小 · {size}%
+              <input
+                type="range"
+                min="22"
+                max="60"
+                value={size}
+                onChange={(e) => scale(Number(e.target.value))}
+              />
+            </label>
+          )}
+
+          <label>
+            所属行业（可选）
+            <select name="topic" defaultValue="">
+              <option value="">不限行业</option>
+              {industries.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            发布主体
+            <input
+              required
+              name="byline"
+              maxLength={40}
+              defaultValue=""
+              placeholder="公司、团队或个人称呼"
             />
           </label>
           <button disabled={busy} className="tr-btn blue">

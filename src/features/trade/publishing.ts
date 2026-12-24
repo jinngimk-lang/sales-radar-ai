@@ -20,6 +20,9 @@ export type Listing = {
   stage: number
   scale: number
   slots: Slot[]
+  topic?: string
+  headline?: string
+  automated?: boolean
   branded?: boolean
   mine: boolean
   created: string
@@ -37,12 +40,13 @@ export type Inquiry = {
 }
 export function gallery<T>(action: string, body: Record<string, unknown> = {}) {
   let key = read('publisher', '')
-  if (!key && !['list', 'inbox'].includes(action)) {
+  if (!key && !['list', 'inbox', 'grant_status'].includes(action)) {
     key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) =>
       n.toString(16).padStart(2, '0'),
     ).join('')
     if (!write('publisher', key)) throw Error('需要本机存储以管理发布和洽谈')
   }
+  if (!key && action === 'grant_status') return Promise.resolve({ expires: null } as T)
   return api<T>('gallery', { action, key, ...body }, AbortSignal.timeout(42000))
 }
 export async function resize(file: File, logo = false) {

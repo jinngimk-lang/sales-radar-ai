@@ -12,10 +12,9 @@
   --edge: #bfc1c5;
   --cap: #e5e6e8;
   --cap-hover: #d4d5d8;
-  --canvas: #fdfdfc;
-  --fog: #d9dde0;
+  --canvas: #fff;
+  --fog: var(--text);
   --focus: #87898d;
-  --ocean: #0d283e;
   --control: 15px;
   --pill: 999px;
   --round: 22px;
@@ -63,29 +62,18 @@
   margin: auto;
 }
 .trade .sky {
-  color: white;
-  background:
-    radial-gradient(ellipse 49% 128% at 82% 105%, #164fc6 0%, #0e317b 34%, transparent 87%),
-    linear-gradient(114deg, #060f28, #0c2050 70%, #08193f);
   position: relative;
-}
-.trade .sky:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.6;
-  background:
-    radial-gradient(circle, #99dfff 0, transparent 1px) 11px 7px/121px 89px,
-    radial-gradient(circle, #759dff 0, transparent 1.2px) 80px 28px/180px 137px;
-  mask-image: linear-gradient(100deg, transparent 34%, black);
+  color: var(--ink);
+  background: var(--canvas);
 }
 .trade .tr-nav {
   height: 72px;
-  border-bottom: 1px solid #daeaff1f;
   position: relative;
   z-index: 4;
-  background: #07132f75;
+  background: var(--canvas);
+}
+.trade .tr-nav .wrap {
+  border-bottom: 1px solid var(--line);
 }
 .trade .hero-clip {
   overflow: clip;
@@ -128,27 +116,6 @@
   letter-spacing: -0.85px;
   gap: 5px;
 }
-.trade .tr-logo span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  margin-right: 5px;
-  border-radius: 11px;
-  background: linear-gradient(145deg, #499fff, #2052ff);
-  box-shadow:
-    inset 0 0 0 1px #ffffff39,
-    0 4px 18px #104fe44d;
-}
-.trade .tr-logo svg {
-  width: 27px;
-  height: 27px;
-  stroke-width: 1.8;
-}
-.trade .tr-logo b {
-  color: #79b7ff;
-  font-weight: 650;
-}
 .trade .tr-nav nav {
   gap: 36px;
   margin-right: 5%;
@@ -167,7 +134,7 @@
 .trade .tr-nav summary:hover,
 .trade .tr-actions button:hover,
 .trade .tr-nav nav [aria-current] {
-  color: white;
+  color: var(--ink);
 }
 .trade .tr-nav nav svg,
 .trade .tr-actions svg {
@@ -455,12 +422,12 @@
   width: 29px;
   height: 17px;
   border-radius: 20px;
-  background: #686b70;
+  background: #b7b9bd;
   padding: 3px;
   cursor: pointer;
 }
 .trade .model-choice input:checked {
-  background: #d9dadd;
+  background: var(--solid);
 }
 .trade .model-choice input:before {
   content: '';
@@ -934,9 +901,9 @@
 }
 .trade .tr-actions .room-language {
   width: auto;
-  border-radius: 9px;
-  color: white;
-  border: 1px solid #ffffff55;
+  border-radius: var(--pill);
+  color: var(--ink);
+  border: 1px solid var(--line);
   padding: 7px 13px;
   font-size: 14px;
 }

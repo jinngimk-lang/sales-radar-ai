@@ -106,6 +106,25 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(inspiration.matches("咖啡豆", items)[0]["stage"], 5)
         self.assertEqual(inspiration.matches("team", items), [])
 
+    def test_event_ranking(self):
+        news = [
+            {"title": "Coffee supply update", "date": "2026-01-05", "source": "A"},
+            {
+                "title": "New coffee tasting exhibit",
+                "date": "2026-01-02",
+                "source": "B",
+            },
+            {
+                "title": "Coffee tasting exhibit opens",
+                "date": "2026-01-03",
+                "source": "C",
+            },
+        ]
+        self.assertEqual(
+            inspiration.matches("咖啡", news)[0]["title"], news[2]["title"]
+        )
+        self.assertEqual(inspiration.matches("exhibit", news)[0]["stage"], 4)
+
     def test_word_boundaries(self):
         self.assertEqual(
             inspiration.matches(

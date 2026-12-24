@@ -1,0 +1,230 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TAKO public discovery and publishing",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://sales-radar-ai.vercel.app"
+    }
+  ],
+  "paths": {
+    "/api/trade/feed": {
+      "get": {
+        "operationId": "browse",
+        "description": "Browse public posts without a token",
+        "responses": {
+          "200": {
+            "description": "JSON result"
+          },
+          "400": {
+            "description": "Invalid request, authorization or duplicate"
+          },
+          "429": {
+            "description": "Slow down"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          }
+        ]
+      }
+    },
+    "/api/trade/inspiration": {
+      "post": {
+        "operationId": "inspire",
+        "description": "Explore recent sources by product",
+        "responses": {
+          "200": {
+            "description": "JSON result"
+          },
+          "400": {
+            "description": "Invalid request, authorization or duplicate"
+          },
+          "429": {
+            "description": "Slow down"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "term"
+                ],
+                "properties": {
+                  "term": {
+                    "type": "string",
+                    "maxLength": 70
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trade/automation": {
+      "post": {
+        "operationId": "postCard",
+        "description": "Preview anonymously or publish autonomously with a delegated publisher token. No per-post approval required. Use a stable requestId for retries. Supply static image data URLs, not external URLs.",
+        "responses": {
+          "200": {
+            "description": "JSON result"
+          },
+          "400": {
+            "description": "Invalid request, authorization or duplicate"
+          },
+          "429": {
+            "description": "Slow down"
+          }
+        },
+        "security": [
+          {},
+          {
+            "publication": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "role",
+                  "product",
+                  "title",
+                  "description",
+                  "byline",
+                  "photos"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "preview",
+                      "publish"
+                    ]
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "buyer",
+                      "seller",
+                      "broker"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "byline": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "product": {
+                    "type": "string",
+                    "maxLength": 70
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1200
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "topic": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "headline": {
+                    "type": "string",
+                    "maxLength": 28
+                  },
+                  "stage": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "maximum": 11
+                  },
+                  "scale": {
+                    "type": "integer",
+                    "minimum": 22,
+                    "maximum": 60
+                  },
+                  "photos": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "properties": {
+                      "front": {
+                        "type": "string",
+                        "maxLength": 699999
+                      },
+                      "side": {
+                        "type": "string",
+                        "maxLength": 699999
+                      },
+                      "back": {
+                        "type": "string",
+                        "maxLength": 699999
+                      },
+                      "company": {
+                        "type": "string",
+                        "maxLength": 699999
+                      },
+                      "detail": {
+                        "type": "string",
+                        "maxLength": 699999
+                      },
+                      "logo": {
+                        "type": "string",
+                        "maxLength": 699999
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "publication": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Required for publish only. Generated once in publisher settings, for authorized publishing only."
+      }
+    }
+  }
+}
