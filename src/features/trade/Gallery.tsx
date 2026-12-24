@@ -12,7 +12,7 @@ import {
   Camera,
   Check,
 } from 'lucide-react'
-import { DetailBody, read, write, identity } from './components'
+import { CopyButton, DetailBody, read, write, identity } from './components'
 import { plan, shortlist, type Account, type Plan, type Role, roles } from './planner'
 import { pictures, slots, type Slot, type Listing, gallery, resize, problem } from './publishing'
 import './gallery.css'
@@ -41,7 +41,10 @@ const coffees = shortlist(plan('咖啡生豆', 'broker'))
 const robots = shortlist(plan('工业机器人', 'broker'))
 const solar = shortlist(plan('光伏组件', 'broker'))
 function card(a: Account, product: string, title: string, img: string, category: string): Story {
-  const p = plan(product, a.side === 'buyer' ? 'seller' : a.side === 'supplier' ? 'buyer' : 'broker')
+  const p = plan(
+    product,
+    a.side === 'buyer' ? 'seller' : a.side === 'supplier' ? 'buyer' : 'broker',
+  )
   return {
     id: identity(a),
     title,
@@ -231,6 +234,19 @@ const firstRow = [
   showcases[4],
 ]
 const editorials = [...firstRow, ...original.filter((x) => !firstRow.includes(x))]
+// Only a public listing ID or editorial slug belongs in a share link.
+function cardSlug(item: Story) {
+  if (item.post) return item.id
+  if (item.id === 'concept5') return 'cafe'
+  if (item.cover === art('lab')) return 'workshop'
+  return item.pair ? item.cover.slice('/gallery/'.length, -5) : item.id
+}
+function cardLink(item: Story, stage: number) {
+  const url = new URL('/app/home', location.origin)
+  url.searchParams.set('card', cardSlug(item))
+  if (item.tag === '场景模板' && stage !== item.stage) url.searchParams.set('scene', String(stage))
+  return url.href
+}
 function story(post: Listing): Story {
   const slides = post.slots.map((s): [string, string] => [
     pictures[s],
@@ -356,7 +372,10 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
       onTouchEnd={(e) => {
         if (!start.current) return
         const dx = e.changedTouches[0].clientX - start.current[0]
-        if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - start.current[1]))
+        if (
+          Math.abs(dx) > 38 &&
+          Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - start.current[1])
+        )
           move(dx > 0 ? -1 : 1)
         start.current = undefined
       }}
@@ -501,10 +520,45 @@ export function Gallery(props: Props) {
     setStage(x.stage ?? -1)
     open(x)
   }
+  const [shared, setShared] = useState(() => {
+    const params = new URLSearchParams(location.search)
+    return !params.has('tool') && !location.hash && mode === 'home' ? params.get('card') : null
+  })
+  const [linkError, setLinkError] = useState('')
+  useEffect(() => {
+    if (!shared || mode !== 'home' || props.publishing) return
+    let active = true
+    const params = new URLSearchParams(location.search)
+    const reveal = (item?: Story, error = '这张卡片已下架或链接无效。') => {
+      if (!active) return
+      if (!item || muted.includes(item.id)) setLinkError(error)
+      else {
+        pick(item)
+        const override = Number(params.get('scene') ?? -1)
+        if (item.tag === '场景模板' && Number.isInteger(override) && stages[override])
+          setStage(override)
+      }
+      setShared(null)
+      params.delete('card')
+      params.delete('scene')
+      history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params : ''))
+    }
+    const example = editorials.find((item) => cardSlug(item) === shared)
+    if (example || !/^[a-f0-9-]{36}$/.test(shared)) reveal(example)
+    else
+      gallery<{ items: Listing[] }>('list', { ids: [shared] })
+        .then(({ items }) => reveal(items[0] ? story(items[0]) : undefined))
+        .catch(() => reveal(undefined, '暂时无法加载分享的卡片，请重新打开链接。'))
+    return () => {
+      active = false
+    }
+  }, [shared, mode, props.publishing])
   const isSaved = (x: Story) => (x.pair ? props.saved(x.pair) : bookmarks.includes(x.id))
   function save(x: Story) {
     if (x.pair) return props.save(x.pair)
-    const ids = isSaved(x) ? bookmarks.filter((k) => k !== x.id) : [x.id, ...bookmarks].slice(0, 200)
+    const ids = isSaved(x)
+      ? bookmarks.filter((k) => k !== x.id)
+      : [x.id, ...bookmarks].slice(0, 200)
     mark(ids)
     write('stories', ids)
   }
@@ -613,6 +667,14 @@ export function Gallery(props: Props) {
       {mode !== 'home' && !!pool.length && (
         <h3 className="substories">{mode === 'search' ? '相关发布' : '收藏的图文'}</h3>
       )}
+      {linkError && mode === 'home' && (
+        <p role="status" className="feed-info">
+          {linkError}{' '}
+          <button className="text-link" onClick={() => setLinkError('')}>
+            知道了
+          </button>
+        </p>
+      )}
       {error && mode !== 'saved' && (
         <p className="feed-info">
           {error}{' '}
@@ -636,7 +698,9 @@ export function Gallery(props: Props) {
                         ? x.stage >= 4
                           ? '.80'
                           : '1'
-                        : String([0.87, 1.1, 0.81, 1, 0.88, 1.05, 0.9, 0.93, 1.17, 0.88][index % 10]),
+                        : String(
+                            [0.87, 1.1, 0.81, 1, 0.88, 1.05, 0.9, 0.93, 1.17, 0.88][index % 10],
+                          ),
                 }}
               >
                 {x.stage !== undefined && (x.stage >= 0 || x.logo) ? (
@@ -686,7 +750,10 @@ export function Gallery(props: Props) {
               <b>
                 {item.tag} · {item.product}
               </b>
-              {!item.pair && bookmark(item)}
+              <div className="card-tools">
+                <CopyButton value={cardLink(item, stage)} label="复制链接" />
+                {!item.pair && bookmark(item)}
+              </div>
             </div>
             <h2>{item.title}</h2>
             {item.pair ? (
@@ -789,8 +856,12 @@ export function Gallery(props: Props) {
             ) : item.tag === '场景模板' ? (
               <>
                 <p>
-                  {item.caption ||
-                    '她靠电力工作，却把这包咖啡留给了加班的搭档。切换场景试一试，或翻到下一张查看包装的正面、侧面和背面。'}
+                  {stage !== item.stage
+                    ? '已切换到「' +
+                      stages[stage] +
+                      '」。可继续试用其他场景或用此模板发布自己的商品。'
+                    : item.caption ||
+                      '她靠电力工作，却把这包咖啡留给了加班的搭档。切换场景试一试，或翻到下一张查看包装的正面、侧面和背面。'}
                 </p>
                 <Scenes value={stage} onChange={setStage} />
                 <p className="fine">AI 场景与概念商品，仅供内部预览。未关联在售商品或真实代言。</p>
@@ -911,7 +982,11 @@ function Composer({
     alert('')
     wait(true)
     try {
-      await gallery('publish', { ...review, photos: logo ? { ...photos, logo } : photos, consent: true })
+      await gallery('publish', {
+        ...review,
+        photos: logo ? { ...photos, logo } : photos,
+        consent: true,
+      })
       done()
     } catch (e) {
       alert(problem(e))
@@ -1028,7 +1103,8 @@ function Composer({
             ))}
           </div>
           <p className="fine">
-            第一张图用作封面。上传透明背景商品图可自然融入场景，普通照片也可直接展示。每张不超过 12 MB。
+            第一张图用作封面。上传透明背景商品图可自然融入场景，普通照片也可直接展示。每张不超过 12
+            MB。
           </p>
           <label>
             品牌 Logo（可选）

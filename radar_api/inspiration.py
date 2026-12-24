@@ -42,14 +42,14 @@ links = [
         "从熬夜观赛的人切入，让补给品在最后一圈进入维修站。",
     ),
     (
-        "车|汽配|齿轮|轴承|电机|轮胎|机械|bearing|motor|robot",
+        "车|汽配|齿轮|轴承|电机|轮胎|机械|bearing|motor|robot|机器人",
         "f1|racing|motorsport|formula|car|race|driver|engine|vehicle",
         9,
         "把比赛镜头转到维修站，展示换件与装配的真实用途。",
     ),
     (
         "机器人|芯片|屏幕|机械|电机|电子|电脑|耳机|灯|robot|chip|display|audio",
-        "chip|ai|robot|tech|device|software|computer|machine|smartphone|camera",
+        "chip|ai|robot|tech|technology|device|software|computer|machine|robotics|smartphone|camera",
         4,
         "用未来直播间做桌面演示，商品特写接到接口或参数图。",
     ),
@@ -61,7 +61,7 @@ links = [
     ),
     (
         "背包|帐篷|鞋|水杯|保温杯|旅行箱|衣|户外|bag|tent|bottle|outdoor",
-        "hike|travel|mountain|trail|climb|explor|winter|walk|run|race|marathon",
+        "hike|travel|mountain|trail|climb|explore|exploration|winter|walk|run|race|marathon",
         3,
         "让装备留在徒步补给点，展示便携性与收纳方式。",
     ),
@@ -72,7 +72,7 @@ links = [
         "把随身好物放在窗边的空座，讲一段乘客和行李的旅途。",
     ),
     (
-        "食品|零食|坚果|曲奇|抹茶|宠物|food|cookie|猫",
+        "食品|零食|坚果|曲奇|抹茶|宠物|food|cookie|snack|猫",
         "shop|retail|food|pet|snack|market|store",
         6,
         "把上架前的检查交给猫店长，近景展示分量和包装。",
@@ -141,8 +141,12 @@ def matches(product, items):
     options = []
     for news in items:
         for rank, (product_re, news_re, index, why) in enumerate(links):
-            if re.search(product_re, product, re.IGNORECASE) and re.search(
-                r"\b(?:" + news_re + r")\w*\b", news["title"], re.IGNORECASE
+            if re.search(
+                r"(?<![a-z])(?:" + product_re + r")(?![a-z])", product, re.IGNORECASE
+            ) and re.search(
+                r"\b(?:" + news_re + r")(?:s|es|ing|ed)?\b",
+                news["title"],
+                re.IGNORECASE,
             ):
                 options.append((rank, dict(**news, stage=index, why=why)))
                 break

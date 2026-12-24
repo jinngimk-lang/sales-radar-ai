@@ -109,6 +109,31 @@ async function post<T>(url: string, body: unknown, timeout = 30000): Promise<T> 
     throw new Error(typeof data.error === 'string' ? data.error : '服务暂时不可用，请稍后重试。')
   return data.data
 }
+function Answer({ turn }: { turn: Turn }) {
+  return (
+    <p>
+      {turn.content.split(/(\*\*[^*\n]+\*\*|\[\d+\])/g).map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
+          return <strong key={i}>{part.slice(2, -2)}</strong>
+        const ref = /^\[\d+\]$/.test(part) && turn.references?.[Number(part.slice(1, -1)) - 1]
+        if (!ref) return part
+        return (
+          <a
+            key={i}
+            className="citation"
+            href={ref.url}
+            title={ref.name}
+            aria-label={'查看来源 ' + part + ' ' + ref.name}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {part}
+          </a>
+        )
+      })}
+    </p>
+  )
+}
 function hint(err: unknown) {
   return err instanceof Error && /[\u4e00-\u9fff]/.test(err.message)
     ? err.message
@@ -568,7 +593,9 @@ export function Workbench(props: Props) {
                 <h3>
                   {roles[role]} · {refs.length ? '本轮参考资料 · ' + refs.length : '暂无相关资料'}
                 </h3>
-                {!refs.length && <p>可先查找相关企业，也可直接询问行业方向。没有来源时只作建议。</p>}
+                {!refs.length && (
+                  <p>可先查找相关企业，也可直接询问行业方向。没有来源时只作建议。</p>
+                )}
                 {refs.map((a, i) => (
                   <button
                     className="wb-reference"
@@ -585,12 +612,21 @@ export function Workbench(props: Props) {
               {turns.map((t, i) => (
                 <article key={i} className={'wb-speech ' + t.role}>
                   <b>{t.role === 'assistant' ? 'Agent' : '我的问题'}</b>
-                  <p>{t.content}</p>
+                  {t.role === 'assistant' ? <Answer turn={t} /> : <p>{t.content}</p>}
                   {t.role === 'assistant' && (
                     <div className="tr-row">
-                      <CopyButton value={t.content} label="复制回答" />
+                      <CopyButton
+                        value={t.content.replace(/\*\*([^*\n]+)\*\*/g, '$1')}
+                        label="复制回答"
+                      />
                       {t.references?.map((a, j) => (
-                        <a key={j} className="text-link" href={a.url} rel="noreferrer" target="_blank">
+                        <a
+                          key={j}
+                          className="text-link"
+                          href={a.url}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
                           来源 {j + 1}
                         </a>
                       ))}
@@ -665,7 +701,11 @@ export function Workbench(props: Props) {
               {fields}
               {criteria}
               <div className="wb-buttons">
-                <button className="tr-btn blue" onClick={save} disabled={chosen.length < 2 || !!busy}>
+                <button
+                  className="tr-btn blue"
+                  onClick={save}
+                  disabled={chosen.length < 2 || !!busy}
+                >
                   <Plus />
                   保存目标
                 </button>
@@ -802,8 +842,8 @@ export function Workbench(props: Props) {
                   </span>
                 </p>
                 <p>
-                  凭据由服务端管理。Agent 与首页 AI 扩展共用每日额度，按 UTC 日期计算，每个网络地址 6
-                  次，全站 30 次。普通匹配不消耗模型额度。
+                  凭据由服务端管理。Agent 与首页 AI 扩展共用每日额度，按 UTC 日期计算，每个网络地址
+                  6 次，全站 30 次。普通匹配不消耗模型额度。
                 </p>
                 <p>{status}</p>
                 <button className="tr-btn" onClick={refresh}>

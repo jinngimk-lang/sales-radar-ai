@@ -43,6 +43,41 @@ export function localPick(s: string, r: Role) {
   ).find(([pattern]) => pattern.test(s))
   return match?.[1] ?? (r === 'buyer' ? 6 : r === 'broker' ? 2 : 4)
 }
+// A small local sample gives layout/lighting cues. Never send the actual image.
+function inspectPhoto(src: string, done: (text: string) => void) {
+  const img = new Image()
+  img.onload = () => {
+    const sample = document.createElement('canvas')
+    sample.width = sample.height = 32
+    const ctx = sample.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(img, 0, 0, 32, 32)
+    const { data } = ctx.getImageData(0, 0, 32, 32)
+    let pixels = 0,
+      light = 0,
+      warmth = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 100) continue
+      pixels++
+      light += data[i] * 0.21 + data[i + 1] * 0.72 + data[i + 2] * 0.07
+      warmth += data[i] - data[i + 2]
+    }
+    if (!pixels) return done('图片全透明')
+    const ratio = img.naturalWidth / img.naturalHeight
+    done(
+      [
+        ratio > 1.15 ? '横图' : ratio < 0.87 ? '竖图' : '近方形',
+        light / pixels > 180 ? '明亮' : light / pixels < 87 ? '深色' : '中间调',
+        warmth / pixels > 22 ? '暖调' : warmth / pixels < -22 ? '冷调' : '中性调',
+        pixels < 980 ? '带透明区域' : '有背景',
+      ].join(' · '),
+    )
+  }
+  img.src = src
+  return () => {
+    img.onload = null
+  }
+}
 type Suggestion = { stage: number; title: string; why: string }
 export function SceneCoach({
   product,
@@ -57,6 +92,11 @@ export function SceneCoach({
   stage: number
   apply: (i: number, t?: string) => void
 }) {
+  const [photo, describe] = useState('')
+  useEffect(() => {
+    describe('')
+    if (cover) return inspectPhoto(cover, describe)
+  }, [cover])
   const [question, set] = useState('')
   const [history, record] = useState<{ q: string; answer: Suggestion }[]>([])
   const [busy, wait] = useState(false)
@@ -114,7 +154,15 @@ export function SceneCoach({
     try {
       const suggestion = await api<Suggestion>(
         'creative',
-        { role, term: product, inspiration: choice, stage, question: q, history: turns.slice(-2) },
+        {
+          role,
+          term: product,
+          inspiration: choice,
+          stage,
+          photo,
+          question: q,
+          history: turns.slice(-2),
+        },
         AbortSignal.timeout(94000),
       )
       record([...turns, { q, answer: suggestion }].slice(-4))
@@ -133,6 +181,12 @@ export function SceneCoach({
         TAKO Agent · 场景策划
       </b>
       <p>{!product.trim() ? '输入产品名后自动推荐场景。' : stages[idea] + ' · ' + lines[idea]}</p>
+      {photo && (
+        <p className="fine">
+          本机分析 · {photo}
+          {photo.endsWith('有背景') && stage >= 0 && '。建议换用透明底商品图，避免遮住布景。'}
+        </p>
+      )}
       {product.trim() && (
         <button
           className="text-link"
@@ -172,6 +226,18 @@ export function SceneCoach({
                   {t.category} · {stages[t.stage]}
                 </button>
               ))}
+              {news.items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pick('')
+                    apply(localPick(product, role))
+                  }}
+                  aria-pressed={!choice}
+                >
+                  不结合热点
+                </button>
+              )}
               {chosen && (
                 <>
                   <p>
@@ -196,7 +262,11 @@ export function SceneCoach({
             <p>{q}</p>
             <strong>{answer.title}</strong>
             <p>{answer.why}</p>
-            <button type="button" className="tr-btn" onClick={() => apply(answer.stage, answer.title)}>
+            <button
+              type="button"
+              className="tr-btn"
+              onClick={() => apply(answer.stage, answer.title)}
+            >
               采用「{stages[answer.stage]}」和标题
             </button>
           </section>
@@ -219,7 +289,7 @@ export function SceneCoach({
           {busy ? '策划中…' : turns.length ? '继续讨论' : '请 Agent 策划'}
         </button>
         <p className="fine">
-          使用一次模型额度，按品名、身份和偏好从现有场景中策划。
+          每次提问使用一次模型额度，提交品名、身份、偏好、图片色调与构图描述及所选报道。
           {cover ? '图片和 Logo 留在本机，确认发布后才上传。' : '不会自动发布。'}
         </p>
         {err && <p role="alert">{err}</p>}

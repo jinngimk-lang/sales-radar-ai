@@ -68,7 +68,7 @@ export function Dialog({
       <div>
         <header>
           <b>{title}</b>
-          <button aria-label="关闭" onClick={close}>
+          <button type="button" aria-label="关闭" onClick={close}>
             <X size={20} />
           </button>
         </header>
@@ -87,31 +87,54 @@ export function CopyButton({
   en?: boolean
 }) {
   const [status, set] = useState('')
+  const [manual, showManual] = useState(false)
   return (
-    <button
-      type="button"
-      className="tr-btn"
-      disabled={!value}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value)
-          set(en ? 'Copied' : '已复制')
-        } catch {
-          set(en ? 'Please copy manually' : '请手动复制')
-        }
-        setTimeout(() => set(''), 2000)
-      }}
-    >
-      {status === '已复制' || status === 'Copied' ? <Check /> : <Copy />}
-      {status || label}
-    </button>
+    <>
+      <button
+        type="button"
+        className="tr-btn"
+        disabled={!value}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value)
+            set(en ? 'Copied' : '已复制')
+          } catch {
+            showManual(true)
+          }
+          setTimeout(() => set(''), 2000)
+        }}
+      >
+        {status === '已复制' || status === 'Copied' ? <Check /> : <Copy />}
+        {status || label}
+      </button>
+      {manual && (
+        <Dialog title={en ? 'Copy manually' : '请手动复制'} close={() => showManual(false)}>
+          <textarea
+            aria-label={label}
+            readOnly
+            rows={4}
+            value={value}
+            onFocus={(e) => e.currentTarget.select()}
+            autoFocus
+          />
+        </Dialog>
+      )}
+    </>
   )
 }
-export function Profile({ label, url, full = false }: { label: string; url: string; full?: boolean }) {
+export function Profile({
+  label,
+  url,
+  full = false,
+}: {
+  label: string
+  url: string
+  full?: boolean
+}) {
   const I =
-    ({ LinkedIn: Linkedin, Facebook, Instagram, YouTube: Youtube } as Record<string, typeof Globe2>)[
-      label
-    ] || Globe2
+    (
+      { LinkedIn: Linkedin, Facebook, Instagram, YouTube: Youtube } as Record<string, typeof Globe2>
+    )[label] || Globe2
   return (
     <a
       className={'profile ' + (full ? 'full' : '')}
@@ -225,7 +248,13 @@ export function DetailBody({
   room,
   explore,
   ask,
-}: { ask: () => void; p: Plan; close: () => void; room: () => void; explore: () => void } & CardProps) {
+}: {
+  ask: () => void
+  p: Plan
+  close: () => void
+  room: () => void
+  explore: () => void
+} & CardProps) {
   const [en, setEn] = useState(true)
   const [text, setText] = useState(() => draft(a, p, true))
   const match = p.routes.find((x) => x.label === a.sector)

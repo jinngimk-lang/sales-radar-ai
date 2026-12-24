@@ -468,3 +468,124 @@
 .trade .tr-guide .ask-agent {
   color: var(--accent);
 }
+
+/* Keep actions, citations and surfaces on the same palette in every workspace. */
+.trade {
+  --tint: #edf5f5;
+  --rust: #a43c22;
+  --control: 15px;
+  accent-color: var(--accent);
+}
+.trade svg.lucide {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trade .text-link,
+.trade .tr-nav details > div button svg,
+.trade .wb-reference:hover b,
+.trade .tr-guide button:not(:hover):not([aria-pressed='true']),
+.trade .tr-guide button.ask-agent:not(:hover),
+.trade .path-row svg,
+.trade footer button {
+  color: var(--accent);
+}
+.trade .text-link:hover,
+.trade .story-info > .tr-between:first-child,
+.trade .number,
+.trade .wb-reference span,
+.trade .wb-speech .citation {
+  color: var(--rust);
+}
+.trade .tr-guide button:not(:hover):not([aria-pressed='true']),
+.trade .tr-btn:hover:not(.blue):not(.soft),
+.trade .selectors .tr-select:hover,
+.trade .path-row[aria-pressed='true'],
+.trade .wb-speech.user,
+.trade .filter-tabs button:hover:not([aria-pressed='true']) {
+  background: var(--tint);
+}
+.trade .tr-guide button.ask-agent:not(:hover),
+.trade .wb-reference span,
+.trade .number,
+.trade .wb-speech .citation,
+.trade .tr-btn.soft:hover {
+  background: var(--mist);
+  color: var(--rust);
+  border-radius: var(--pill);
+}
+.trade .wb-speech .citation {
+  padding: 2px 6px;
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.trade .wb-speech .citation:hover {
+  text-decoration: underline;
+}
+.trade .tr-guide button.ask-agent:hover,
+.trade .filter-tabs button[aria-pressed='true'],
+.trade .invite-languages .tr-btn[aria-pressed='true'] {
+  background: var(--ocean);
+  color: white;
+}
+.trade .wb-content {
+  background: #f8f8f5;
+}
+.trade .wb-content :is(.wb-speech, .wb-block),
+.trade .story-info section,
+.trade .tr-guide,
+.trade .panel,
+.trade .tr-btn:not(.soft, .blue),
+.trade .selectors .tr-select,
+.trade
+  :is(.wb-content, .story-info, .trade-modal, .panel)
+  :is(input, textarea, select):not([type='file']) {
+  border-color: var(--line);
+}
+.trade .path-row,
+.trade .room-line,
+.trade .mark,
+.trade
+  :is(.wb-content, .story-info, .trade-modal, .panel)
+  :is(input, textarea, select):not([type='file']) {
+  border-radius: var(--control);
+}
+.trade .save {
+  border-radius: 50%;
+}
+.trade .model-choice input:checked {
+  background: var(--shell);
+}
+.trade .story-info .card-tools {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.trade .card-tools .tr-btn {
+  min-height: 32px;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 4px 10px;
+  gap: 5px;
+}
+.trade .card-tools .tr-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.trade .story-info > .tr-between:first-child {
+  gap: 6px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 780px) {
+  .trade .story-info > .tr-between:first-child {
+    padding-right: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trade .poster img,
+  .trade .poster .scene,
+  .trade .slide-content img {
+    transition: none;
+  }
+}

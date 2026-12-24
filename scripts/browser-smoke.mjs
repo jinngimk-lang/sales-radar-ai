@@ -114,12 +114,41 @@ async function main() {
         }
       throw Error('missing button ' + text)
     }
+    for (const [slug, caption, stage] of [
+      ['orbit', '充电', '虚拟主播'],
+      ['cafe', '第二杯咖啡', '等第二杯'],
+      ['workshop', '盾牌', null],
+      ['cafe&scene=6', '第二杯咖啡', '猫店长'],
+    ]) {
+      await page.goto(BASE_URL + '/app/home?card=' + slug, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('.story-sheet[open] .card-tools')
+      const title = await page.$eval('.story-info h2', (e) => e.textContent)
+      if (!title.includes(caption)) throw Error('wrong shared card ' + slug)
+      if (
+        stage &&
+        (await page.$eval('.scene-picks [aria-pressed=true]', (e) => e.textContent)) !== stage
+      )
+        throw Error('wrong template ' + slug)
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.story-sheet', { hidden: true })
+    }
     await page.goto(BASE_URL + '/app/home', { waitUntil: 'domcontentloaded' })
     await page.waitForSelector('.story-card')
     if (await page.$('aside nav')) throw Error('legacy nav')
     await page.click('.poster')
     await page.waitForSelector('.slide-picks')
-    for (const stage of ['环地轨道', '霓虹雨夜', '雪山列车', '雨林遗迹'])
+    for (const stage of [
+      '虚拟主播',
+      '等第二杯',
+      '猫店长',
+      '海上列车',
+      '沙海巨兽',
+      '企鹅车队',
+      '环地轨道',
+      '霓虹雨夜',
+      '雪山列车',
+      '雨林遗迹',
+    ])
       await click(stage, '.scene-picks button')
     for (const side of ['正面', '侧面', '背面', '封面']) await click(side, '.slide-picks button')
     await click('用此模板发布')
@@ -289,7 +318,7 @@ async function main() {
         {
           ok: true,
           checks: [
-            'scene and three views, upload entry, company detail & draft language',
+            'shared cards, ten scenes and three views, upload entry, company detail & draft language',
             'focused Agent and return from reference',
             '72 menu windows over three main views at six sizes',
             'in-place legacy entry points, keyboard dismissals, English invitation',
