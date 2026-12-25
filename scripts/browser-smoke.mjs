@@ -184,7 +184,8 @@ async function main() {
     )
       throw Error('old product suggestions after editing refined search')
     await page.keyboard.press('Escape')
-    await page.click('.poster')
+    await page.waitForSelector('.trade-modal', { hidden: true })
+    await page.click('.poster:has(.scene-4)')
     await page.waitForSelector('.slide-picks')
     for (const stage of [
       '虚拟主播',
@@ -270,6 +271,16 @@ async function main() {
     await waitForBodyIncludes(page, '首次联系草稿')
     await page.keyboard.press('Escape')
     await click('返回广场')
+    await click('组队与许愿')
+    await click('许个愿')
+    await page.waitForSelector('.composer .split-form')
+    await page.type('.composer input[name=product]', '测试愿望')
+    if (!(await page.$eval('.composer .project-cover', (el) => el.innerText.includes('测试愿望'))))
+      throw Error('missing project cover')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.composer', { hidden: true })
+    await click('推荐', '.channels button')
     for (const [width, height] of [
       [1440, 900],
       [900, 680],

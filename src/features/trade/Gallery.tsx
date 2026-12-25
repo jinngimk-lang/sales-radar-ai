@@ -639,11 +639,13 @@ export function Gallery(props: Props) {
               ? '项目起草示例'
               : participating
                 ? '你还没有加入项目'
-                : '还没有符合条件的项目'}
+                : industry
+                  ? '该行业暂时没有项目'
+                  : '从你手头有的资源开始'}
           </b>
-          <p>从示例起草，按自己的实际资源改写。示例不代表真实招募。</p>
+          <p>这三张是起草示例。选一张改成自己的项目，预览后再发布。</p>
           <div className="project-examples">
-            {sketches.map((sketch) => (
+            {sketches.map((sketch, i) => (
               <button
                 key={sketch.product}
                 onClick={() => {
@@ -656,6 +658,13 @@ export function Gallery(props: Props) {
                   props.publish()
                 }}
               >
+                <div
+                  aria-hidden
+                  className={'sketch-art art-' + i}
+                  style={{ backgroundImage: 'url(' + art(['stage5', 'item0', 'studio'][i]) + ')' }}
+                >
+                  {i === 2 && <span>这一句，谁来校对？</span>}
+                </div>
                 <small>{sketch.cue}</small>
                 <b>{sketch.product}</b>
                 <span>
@@ -783,7 +792,13 @@ export function Gallery(props: Props) {
                 </div>
               )}
             </div>
-            <h2>{item.title}</h2>
+            <h2>
+              {item.title.split(/(?<=，)/u).map((part, i) => (
+                <span key={i} className="title-clause">
+                  {part}
+                </span>
+              ))}
+            </h2>
             {item.pair && (
               <div className="editor-by">
                 <img alt="" src="/tako.png" />

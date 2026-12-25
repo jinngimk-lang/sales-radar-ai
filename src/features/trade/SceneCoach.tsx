@@ -92,6 +92,7 @@ type Suggestion = {
   note?: string
   description?: string
   headline?: string
+  retained?: boolean
 }
 export function SceneCoach({
   product,
@@ -142,6 +143,7 @@ export function SceneCoach({
     why: string
     stage: number
     category: string
+    automatic?: boolean
   }
   const [news, update] = useState<{ checked: number; available: string[]; items: Topic[] }>()
   const [choice, pick] = useState('')
@@ -163,7 +165,7 @@ export function SceneCoach({
           if (!stop.signal.aborted) {
             setNewsFor(product)
             update(r)
-            pick(r.items[0]?.id || '')
+            pick(r.items.find((t) => t.automatic)?.id || '')
           }
         })
         .catch(() => {
@@ -243,7 +245,11 @@ export function SceneCoach({
       if (latest.current.signature === signature && latest.current.cover === cover) {
         apply(suggestion.stage, suggestion.title)
         polish(suggestion)
-        notice('已更新标题、随笔和合作说明。可在发布文案处撤销。')
+        notice(
+          suggestion.retained
+            ? '已更新标题和随笔，合作说明保留原文或采用基础草稿。请核对后发布。'
+            : '已更新标题、随笔和合作说明。可在发布文案处撤销。',
+        )
       } else notice('草稿有新改动，已保留手写内容。')
       set('')
     } catch (e) {
@@ -291,6 +297,9 @@ export function SceneCoach({
               </p>
               {news.checked > 0 && !news.items.length && (
                 <p>暂时没有足够相关的热点，建议采用常规场景。</p>
+              )}
+              {!!news.items.length && !choice && !news.items.some((t) => t.automatic) && (
+                <p>只有间接关联的灵感，默认使用产品本身。可手动选一个场景。</p>
               )}
               {news.items.map((t) => (
                 <button

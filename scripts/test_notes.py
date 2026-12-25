@@ -4,7 +4,7 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from radar_api import agent, gallery
+from radar_api import agent, gallery, inspiration
 from radar_api.rooms import Invalid
 from scripts.test_views import photo
 
@@ -79,6 +79,68 @@ class Notes(TestCase):
             agent, "generate", return_value={"data": {"message": json.dumps(ans)}}
         ):
             self.assertEqual(agent.creative_answer(messages)["note"], "小故事")
+
+    def test_filter_robot_news(self):
+        noise = [
+            {"title": "Chip controls may restrict AI exports"},
+            {"title": "Driver of a viral meme car"},
+        ]
+        self.assertFalse(inspiration.matches("工业机器人", noise))
+        self.assertEqual(
+            inspiration.matches(
+                "机械臂", noise + [{"title": "Factory assembly robots sort parcels"}]
+            )[0]["stage"],
+            11,
+        )
+        self.assertTrue(
+            inspiration.matches(
+                "工业机器人", [{"title": "F1 pit stop tools set a new record"}]
+            )
+        )
+        self.assertFalse(
+            inspiration.matches(
+                "工业机器人", [{"title": "F1 pit stop tools set a new record"}]
+            )[0]["automatic"]
+        )
+        self.assertTrue(
+            inspiration.matches(
+                "工业机器人", [{"title": "Robotic gripper can pick up small parts"}]
+            )[0]["automatic"]
+        )
+
+    def test_cooperation_copy(self):
+        card = {
+            "term": "工业机器人",
+            "stage": 11,
+            "role": "seller",
+            "question": "创作随笔",
+        }
+        ans = {
+            "title": "星",
+            "stage": 11,
+            "why": "装配",
+            "note": "一颗星。",
+            "description": "草稿为空，待补充可展示的机器人末端。确认前不补写参数。",
+        }
+        with patch.object(
+            agent, "generate", return_value={"data": {"message": json.dumps(ans)}}
+        ):
+            result = agent.creative_answer(agent.creative_prompt(card))
+            self.assertIn("工业机器人", result["description"])
+            self.assertNotIn("草稿", result["description"])
+            card["draft"] = {"description": "首批 30 套，12.50 mm"}
+            self.assertEqual(
+                agent.creative_answer(agent.creative_prompt(card))["description"],
+                card["draft"]["description"],
+            )
+            ans["description"] = "首批 30 套，12.5 mm"
+            with patch.object(
+                agent, "generate", return_value={"data": {"message": json.dumps(ans)}}
+            ):
+                self.assertEqual(
+                    agent.creative_answer(agent.creative_prompt(card))["description"],
+                    card["draft"]["description"],
+                )
 
     def test_no_cross_grant(self):
         db = Mock()

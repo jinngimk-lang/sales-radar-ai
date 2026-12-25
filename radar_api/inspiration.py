@@ -33,7 +33,7 @@ links = [
     ),
     (
         "硬件|具身|机器人|机械臂|电路板|传感器|robot|sensor|模组|芯片",
-        "robot|robotics|chip|hardware|factory|machine|semiconductor|engineering|automation",
+        "robot|robotic|robotics|cobot|gripper|humanoid|assembly|palletizing|chip|hardware|factory|machine|semiconductor|engineering|automation",
         11,
         "让机器人当第一位质检员，展示装配与使用的关键细节。",
     ),
@@ -56,8 +56,8 @@ links = [
         "从熬夜观赛的人切入，让补给品在最后一圈进入维修站。",
     ),
     (
-        "车|汽配|齿轮|轴承|电机|轮胎|机械|bearing|motor|robot|机器人",
-        "f1|racing|motorsport|formula|car|race|driver|engine|vehicle",
+        "车|汽配|齿轮|轴承|电机|轮胎|机械|bearing|motor|robot|机器人|机械臂",
+        "f1|racing|motorsport|formula|car|race|driver|engine|vehicle|pit stop",
         9,
         "把比赛镜头转到维修站，展示换件与装配的真实用途。",
     ),
@@ -186,13 +186,45 @@ def matches(product, items):
     literal = re.compile(
         r"(?<![a-z])" + re.escape(product.strip()) + r"(?![a-z])", re.IGNORECASE
     )
+    robotics = re.search(
+        r"具身|机器人|机械臂|机械手|夹爪|\b(?:robots?|robotics?|grippers?|cobots?)\b",
+        product,
+        re.IGNORECASE,
+    )
     for news, words in zip(items, topics):
+        # A vivid parallel is selectable, but an adjacent industry alone
+        # is insufficient for automatically attaching a headline.
+        title = news["title"]
+        robot_story = bool(
+            re.search(
+                r"\b(?:robots?|robotics?|cobots?|grippers?|humanoids?|manipulators?|automation|automated|assembly line|palletizing|pick.and.place)\b",
+                title,
+                re.IGNORECASE,
+            )
+        )
+        pit = bool(
+            re.search(
+                r"\b(?:F1|formula (?:one|1)|pit stops?|motorsports?)\b",
+                title,
+                re.IGNORECASE,
+            )
+        )
+        if robotics and not (robot_story or pit):
+            continue
         candidates = []
         for terms, stage, why in rules:
+            if robotics and (
+                stage not in (9, 11)
+                or (stage == 9 and not (pit or robot_story))
+                or (stage == 11 and not robot_story)
+            ):
+                continue
             hits = len(set(terms.findall(news["title"].lower())))
             if hits:
                 candidates.append((hits, stage, why))
         direct = len(product.strip()) >= 3 and literal.search(news["title"])
+        if robotics and robot_story and not candidates:
+            candidates.append((1, 11, "从工位的取放动作切入，展示夹具如何配合工件。"))
         if direct and not candidates:
             candidates.append(
                 (1, 4, "用直播间呈现报道里提到的同类产品，示范一个真实的使用场景。")
@@ -208,8 +240,20 @@ def matches(product, items):
         date = (
             datetime.fromisoformat(news["date"]).timestamp() if news.get("date") else 0
         )
-        score = (hits + int(bool(direct)), len(sources), date)
-        options.append((score, dict(**news, stage=stage, why=why)))
+        automatic = bool(direct) or (
+            robot_story
+            if robotics
+            else bool(
+                hits >= 2
+                or re.search(
+                    r"\b(?:coffee|espresso|baristas?|tea|photovoltaics?|solar|batteries|software|apps?|robots?|sensors?|perfumes?|luggage|headphones?)\b",
+                    title,
+                    re.IGNORECASE,
+                )
+            )
+        )
+        score = (int(automatic), hits + int(bool(direct)), len(sources), date)
+        options.append((score, dict(**news, stage=stage, why=why, automatic=automatic)))
     results = []
     for _, item in sorted(options, key=lambda pair: pair[0], reverse=True):
         if not any(
