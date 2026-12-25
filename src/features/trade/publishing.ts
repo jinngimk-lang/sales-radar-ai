@@ -15,6 +15,13 @@ export type Listing = {
   title: string
   product: string
   byline: string
+  resource?: string
+  sourceId?: string
+  inviteOwner?: boolean
+  note?: string
+  profiles?: string[]
+  email?: string
+  project?: import('./Projects').Project
   description: string
   role: Role
   stage: number
@@ -22,6 +29,7 @@ export type Listing = {
   slots: Slot[]
   topic?: string
   headline?: string
+  archived?: boolean
   automated?: boolean
   branded?: boolean
   freePhotos?: boolean
@@ -30,6 +38,7 @@ export type Listing = {
   created: string
 }
 export type Inquiry = {
+  automated?: boolean
   id: string
   title: string
   product: string

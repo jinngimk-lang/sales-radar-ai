@@ -142,7 +142,10 @@ def dispatch(op, b, ip, authorization=""):
                     },
                 )
         if not limit(ip, op, 120) or (
-            b.get("action") in ("create", "publish", "ask")
+            (
+                b.get("action") in ("create", "publish", "ask")
+                or b.get("command") == "apply"
+            )
             and not limit(ip, "write", 10)
         ):
             return error("请求频繁，请稍后再试", 429)

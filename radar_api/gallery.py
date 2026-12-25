@@ -3,11 +3,13 @@ import hmac
 import io
 import re
 import secrets
+from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from PIL import Image, ImageOps
 from psycopg.types.json import Jsonb
 
+from . import project
 from .rooms import ROLES, Invalid, check, digest, empty, field, identifier, timestamp
 
 VIEWS = ("aiFront", "aiSide", "aiBack")
@@ -36,15 +38,28 @@ def image(raw):
 
 
 def automation(db, b, client, token):
-    check(b.get("action") in ("preview", "publish"), "只支持预览或发布")
+    check(
+        b.get("action") in ("preview", "publish", "ask", "apply"),
+        "只支持预览、发布、站内询问或报名",
+    )
     if b["action"] == "preview":
         return prepare(b, preview=True)
-    check(re.fullmatch(r"Bearer tako_pub_[a-f0-9]{64}", token), "请提供专用发布令牌")
+    inquire = b["action"] in ("ask", "apply")
+    prefix = "msg" if inquire else "pub"
+    check(
+        re.fullmatch(r"Bearer tako_" + prefix + r"_[a-f0-9]{64}", token),
+        "请使用对应权限的专用令牌",
+    )
     row = db.execute(
         "SELECT owner FROM radar_publish_grants WHERE token_hash=%s AND expires>now() FOR UPDATE",
         (digest(token[7:]),),
     ).fetchone()
-    check(row, "发布授权不存在或已过期")
+    check(row and row[0].startswith("msg:") == inquire, "授权不存在或已过期")
+    if b["action"] == "apply":
+        project.action(db, {**b, "command": "apply", "worker": "agent"}, row[0][4:])
+        return {"ok": True}
+    if inquire:
+        return ask(db, b, client, row[0][4:], True)
     return publish(db, b, client, row[0], automated=True)
 
 
@@ -57,11 +72,18 @@ def gallery(db, b, client):
         "发布凭据无效",
     )
     owner = digest(key)
+    if action in ("grant", "grant_status", "revoke"):
+        scope = b.get("scope", "publish")
+        check(scope in ("publish", "inquiry"), "授权范围无效")
+        if scope == "inquiry":
+            owner = "msg:" + owner
     if action == "grant":
         check(b.get("consent") is True, "请确认授权范围")
         duration = b.get("duration", "30")
         check(duration in ("30", "365", "ongoing"), "请确认授权期限")
-        token = "tako_pub_" + secrets.token_hex(32)
+        token = (
+            "tako_msg_" if scope == "inquiry" else "tako_pub_"
+        ) + secrets.token_hex(32)
         expires = db.execute(
             """INSERT INTO radar_publish_grants(owner,token_hash,expires) VALUES(%s,%s,CASE WHEN %s THEN 'infinity'::timestamptz ELSE now()+%s*interval '1 day' END)
         ON CONFLICT (owner) DO UPDATE SET token_hash=excluded.token_hash,expires=excluded.expires RETURNING CASE WHEN isfinite(expires) THEN expires END""",
@@ -87,6 +109,8 @@ def gallery(db, b, client):
         return {
             "expires": (row[0].isoformat() if row[0] else "ongoing") if row else None
         }
+    if action == "project":
+        return project.action(db, b, owner)
     if action == "list":
         page = b.get("page", 0)
         check(type(page) is int and 0 <= page <= 10000)
@@ -103,10 +127,15 @@ def gallery(db, b, client):
         topic = b.get("topic", "")
         check(isinstance(topic, str) and len(topic) <= 40)
         rows = db.execute(
-            """SELECT id,body,created,owner=%s FROM radar_posts WHERE visible AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
-           (NOT %s OR owner=%s) AND strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline')),lower(%s))>0
+            """SELECT id,body-'_crew',created,owner=%s FROM radar_posts WHERE (visible OR (%s AND body ? 'archived')) AND (NOT %s OR body ? 'project') AND (NOT %s OR owner=%s OR (body->'_crew'->'applications') @> jsonb_build_array(jsonb_build_object('owner',%s::text))) AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
+           (NOT %s OR owner=%s) AND strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)),lower(%s))>0
            ORDER BY created DESC,id LIMIT 25 OFFSET %s""",
             (
+                owner,
+                b.get("participating") is True,
+                b.get("projects") is True,
+                b.get("participating") is True,
+                owner,
                 owner,
                 not topic,
                 topic,
@@ -141,13 +170,34 @@ def gallery(db, b, client):
          AND (p.owner=%s OR i.sender=%s) ORDER BY i.created DESC LIMIT 100""",
             (owner, owner, owner),
         ).fetchall()
+        invites = db.execute(
+            """SELECT p.id,p.body->>'title',p.body->>'byline',origin.body->>'title'
+            FROM radar_posts p JOIN radar_posts origin ON p.body->>'sourceId'=origin.id::text
+            WHERE origin.owner=%s AND origin.visible AND p.visible AND p.owner<>origin.owner
+            AND p.body->>'inviteOwner'='true' AND p.body->'project'->>'locked'='false'
+            ORDER BY p.created DESC LIMIT 40""",
+            (owner,),
+        ).fetchall()
+        pending = db.execute(
+            """SELECT p.id,p.body->>'title',count(*)
+            FROM radar_posts p CROSS JOIN LATERAL jsonb_array_elements(p.body->'_crew'->'applications') a
+            WHERE p.owner=%s AND p.visible AND a->>'accepted'='false'
+            GROUP BY p.id ORDER BY p.created DESC LIMIT 40""",
+            (owner,),
+        ).fetchall()
         return {
+            "pending": [{"id": str(i), "title": t, "count": n} for i, t, n in pending],
+            "invites": [
+                {"id": str(i), "title": t, "byline": name, "source": source}
+                for i, t, name, source in invites
+            ],
             "items": [
                 {
                     "id": str(uid),
                     "title": p["title"],
                     "product": p["product"],
                     "incoming": incoming,
+                    "automated": i.get("automated", False),
                     "name": i["name"] if incoming else p["byline"],
                     "text": i["text"],
                     "role": p["role"] if incoming else i["role"],
@@ -155,7 +205,7 @@ def gallery(db, b, client):
                     "token": credential(uid, owner) if room else None,
                 }
                 for uid, i, p, room, incoming in rows
-            ]
+            ],
         }
     uid = identifier(b.get("id"))
     if action in ("accept", "dismiss"):
@@ -191,15 +241,26 @@ def gallery(db, b, client):
         )
         db.execute("UPDATE radar_inquiries SET room=%s WHERE id=%s", (r["id"], uid))
         return {"ok": True}
+    if action == "ask":
+        return ask(db, b, client, owner)
     row = db.execute(
         "SELECT owner,body FROM radar_posts WHERE id=%s AND visible FOR UPDATE", (uid,)
     ).fetchone()
     check(row, "发布已下架")
     if action == "remove":
         check(row[0] == owner)
+        body = row[1]
+        if body.get("project", {}).get("locked"):
+            body.update(
+                archived=True, slots=[], branded=False, hasViews=False, stage=-1
+            )
+            for key in ("email", "profiles", "inviteOwner", "sourceId"):
+                body.pop(key, None)
+        else:
+            body = {k: body[k] for k in ("product", "title", "byline", "role")}
         db.execute(
-            "UPDATE radar_posts SET visible=false,body=jsonb_build_object('product',body->>'product','title',body->>'title','byline',body->>'byline','role',body->>'role') WHERE id=%s",
-            (uid,),
+            "UPDATE radar_posts SET visible=false,body=%s WHERE id=%s",
+            (Jsonb(body), uid),
         )
         db.execute("DELETE FROM radar_photos WHERE post_id=%s", (uid,))
     elif action == "report":
@@ -207,35 +268,92 @@ def gallery(db, b, client):
             "INSERT INTO radar_reports(post_id,client) VALUES(%s,%s) ON CONFLICT DO NOTHING",
             (uid, client),
         )
-    elif action == "ask":
-        check(
-            row[0] != owner and b.get("role") in ROLES and b["role"] != row[1]["role"],
-            "请选择互补的身份",
-        )
-        check(
-            db.execute(
-                "SELECT count(*) FROM radar_inquiries WHERE client=%s AND created>now()-interval '24 hours'",
-                (client,),
-            ).fetchone()[0]
-            < 30,
-            "今日询问过多",
-        )
-        intro = {
-            "name": field(b.get("name"), 40),
-            "text": field(b.get("text"), 500),
-            "role": b["role"],
-            "sent": timestamp(),
-        }
-        check(
-            db.execute(
-                "INSERT INTO radar_inquiries(id,post_id,sender,client,body) VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id",
-                (str(uuid4()), uid, owner, client, Jsonb(intro)),
-            ).fetchone(),
-            "该卡片已发起过洽谈，请查看洽谈室",
-        )
     else:
         raise Invalid("未知操作")
     return {"ok": True}
+
+
+def ask(db, b, client, owner, automated=False):
+    uid = identifier(b.get("id"))
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (owner,))
+    row = db.execute(
+        "SELECT owner,body FROM radar_posts WHERE id=%s AND visible FOR UPDATE", (uid,)
+    ).fetchone()
+    check(row, "发布已下架")
+    check(
+        row[0] != owner and b.get("role") in ROLES and b["role"] != row[1]["role"],
+        "请选择互补的身份",
+    )
+    check(
+        db.execute(
+            "SELECT count(*) FROM radar_inquiries WHERE (client=%s OR sender=%s) AND created>now()-interval '24 hours'",
+            (client, owner),
+        ).fetchone()[0]
+        < 30,
+        "今日询问过多",
+    )
+    intro = {
+        "name": field(b.get("name"), 40),
+        "text": field(b.get("text"), 500),
+        "role": b["role"],
+        "sent": timestamp(),
+        "automated": automated,
+    }
+    check(
+        db.execute(
+            "INSERT INTO radar_inquiries(id,post_id,sender,client,body) VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id",
+            (str(uuid4()), uid, owner, client, Jsonb(intro)),
+        ).fetchone(),
+        "该卡片已发起过洽谈，请查看洽谈室",
+    )
+    return {"ok": True, "channel": "tako"}
+
+
+# Public business contact fields are explicit opt-ins. Strip tracking parameters
+# and accept profile paths, never arbitrary links or send/redirect URLs.
+PROFILE_PATHS = {
+    "instagram.com": r"/[a-z0-9._]+",
+    "facebook.com": r"/[a-z0-9._-]+",
+    "x.com": r"/[a-z0-9_]+",
+    "linkedin.com": r"/(?:company|in)/[a-z0-9._%-]+",
+    "tiktok.com": r"/@[a-z0-9._-]+",
+    "xiaohongshu.com": r"/user/profile/[a-z0-9_-]+",
+    "douyin.com": r"/user/[a-z0-9_-]+",
+    "youtube.com": r"/(?:@|channel/)[a-z0-9._-]+",
+}
+
+
+def public_contacts(b):
+    result = {}
+    if b.get("email"):
+        email = field(b["email"], 160)
+        check(
+            re.fullmatch(r"[a-zA-Z0-9._+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+", email),
+            "请检查公开业务邮箱",
+        )
+        result["email"] = email
+    links = b.get("profiles", [])
+    check(isinstance(links, list) and len(links) <= 4, "最多添加 4 个平台主页")
+    profiles = []
+    for raw in links:
+        raw = field(raw, 420)
+        try:
+            bits = urlsplit(raw)
+        except ValueError:
+            raise Invalid("请检查主页链接") from None
+        host = bits.netloc.lower().removeprefix("www.")
+        check(
+            bits.scheme == "https"
+            and host in PROFILE_PATHS
+            and re.fullmatch(PROFILE_PATHS[host] + "/?", bits.path, re.IGNORECASE),
+            "请填写支持的平台个人或企业主页 HTTPS 链接",
+        )
+        link = bits._replace(query="", fragment="").geturl()
+        if link not in profiles:
+            profiles.append(link)
+    if profiles:
+        result["profiles"] = profiles
+    return result
 
 
 def prepare(b, preview=False):
@@ -248,6 +366,9 @@ def prepare(b, preview=False):
             "description": 1200,
         }.items()
     }
+    if b.get("note"):
+        meta["note"] = field(b["note"], 1200)
+    meta.update(public_contacts(b))
     role = b.get("role")
     check(role in ROLES)
     stage, scale = b.get("stage", -1), b.get("scale", 36)
@@ -257,11 +378,21 @@ def prepare(b, preview=False):
         and type(scale) is int
         and 22 <= scale <= 60
     )
-    photos = b.get("photos")
+    if b.get("project") is not None:
+        meta["project"] = project.plan(b["project"])
+        if b.get("resource"):
+            meta["resource"] = field(b.get("resource"), 400)
+        if b.get("sourceId"):
+            meta["sourceId"] = identifier(b["sourceId"])
+            meta["inviteOwner"] = b.get("inviteOwner") is True
+    photos = b.get("photos", {})
     check(
         isinstance(photos, dict)
-        and 0 < len(photos) <= len(SLOTS)
-        and (set(photos) & (set(ORIGINALS) - {"logo"}))
+        and len(photos) <= len(SLOTS)
+        and (
+            (not photos and "project" in meta)
+            or (set(photos) & (set(ORIGINALS) - {"logo"}))
+        )
         and set(photos) <= set(SLOTS),
         "请至少上传一张图",
     )
@@ -322,6 +453,23 @@ def publish(db, b, client, owner, automated=False):
         ).fetchone(),
         "已有同名发布，请在我的发布中查看",
     )
+    if meta.get("sourceId"):
+        src = db.execute(
+            "SELECT owner FROM radar_posts WHERE id=%s AND visible AND NOT (body ? 'project') FOR SHARE",
+            (meta["sourceId"],),
+        ).fetchone()
+        check(src, "原商品已下架或无法关联")
+        check(not automated or not meta.get("inviteOwner"), "代发授权不含邀请权限")
+        if src[0] == owner:
+            meta.pop("inviteOwner", None)
+        if meta.get("inviteOwner"):
+            check(
+                not db.execute(
+                    "SELECT 1 FROM radar_posts WHERE owner=%s AND visible AND body->>'sourceId'=%s AND body->>'inviteOwner'='true'",
+                    (owner, meta["sourceId"]),
+                ).fetchone(),
+                "已邀请过这张卡的发布者",
+            )
     if automated:
         meta["automated"] = True
     uid = str(uid)

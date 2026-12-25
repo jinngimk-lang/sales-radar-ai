@@ -5,6 +5,7 @@ writeFileSync(
   JSON.stringify({
     type: 'Editorial examples, not live offers. For public posts use /api/trade/feed.',
     items: editorials.map((x) => ({
+      note: x.note,
       title: x.title,
       tag: x.tag,
       product: x.product,

@@ -285,8 +285,23 @@ export function searchPhrase(p: Plan, path?: RouteIdea) {
         : 'importers exporters'
   return [p.term, path?.terms, side].filter(Boolean).join(' ')
 }
-export const sides = { buyer: '需方方向', supplier: '供方方向', both: '供需渠道', unknown: '待核实' }
+export const sides = {
+  buyer: '需方方向',
+  supplier: '供方方向',
+  both: '供需渠道',
+  unknown: '待核实',
+}
 export function draft(a: Account, p: Plan, en: boolean) {
+  if (a.sector === '平台内容')
+    return en
+      ? 'Hello, I saw your post about ' +
+          p.term +
+          '. Is it still relevant? Would you be open to discussing the specifications and next steps?\n' +
+          a.url
+      : '你好，看到你关于' +
+          p.product +
+          '的帖子，想先确认目前是否还有相关需求，方便聊一下规格和合作方式吗？\n' +
+          a.url
   const intro = en
     ? {
         seller: 'We supply',

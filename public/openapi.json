@@ -93,7 +93,7 @@
     "/api/trade/automation": {
       "post": {
         "operationId": "postCard",
-        "description": "Preview anonymously or publish autonomously with a delegated publisher token. No per-post approval required. Use a stable requestId for retries. Supply static image data URLs, not external URLs.",
+        "description": "Preview without authorization. Publish with a publisher grant. Inquire or apply with an independent outreach grant. Projects may omit photos. Use a stable requestId for publication retries.",
         "responses": {
           "200": {
             "description": "JSON result"
@@ -109,6 +109,9 @@
           {},
           {
             "publication": []
+          },
+          {
+            "outreach": []
           }
         ],
         "requestBody": {
@@ -118,20 +121,16 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "action",
-                  "role",
-                  "product",
-                  "title",
-                  "description",
-                  "byline",
-                  "photos"
+                  "action"
                 ],
                 "properties": {
                   "action": {
                     "type": "string",
                     "enum": [
                       "preview",
-                      "publish"
+                      "publish",
+                      "ask",
+                      "apply"
                     ]
                   },
                   "role": {
@@ -228,8 +227,173 @@
                   "freePhotos": {
                     "type": "boolean",
                     "description": "Accept arbitrary photos in insertion slot order, without claiming an angle."
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "profiles": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 420
+                    }
+                  },
+                  "resource": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "resume": {
+                    "type": "string",
+                    "maxLength": 800
+                  },
+                  "proposal": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "project": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "seats",
+                      "basis",
+                      "milestone"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "team",
+                          "wish"
+                        ]
+                      },
+                      "seats": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 8,
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "job",
+                            "share"
+                          ],
+                          "properties": {
+                            "job": {
+                              "type": "string",
+                              "maxLength": 28
+                            },
+                            "share": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          }
+                        }
+                      },
+                      "basis": {
+                        "type": "string",
+                        "maxLength": 220
+                      },
+                      "milestone": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    }
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "preview",
+                          "publish"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "product",
+                      "role",
+                      "byline",
+                      "description",
+                      "title"
+                    ],
+                    "anyOf": [
+                      {
+                        "required": [
+                          "photos"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "project"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "ask"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "text",
+                      "role"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "apply"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "resume",
+                      "proposal",
+                      "slot",
+                      "version"
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -243,6 +407,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Required for publish only. Generated once in publisher settings, for authorized publishing only."
+      },
+      "outreach": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dedicated outreach grant for ask or apply. Cannot authorize agreements, read private material or publish."
       }
     }
   }

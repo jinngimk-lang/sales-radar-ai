@@ -723,12 +723,43 @@
     right: 6px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 480px) {
+  .trade .channel-bar .channels {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .trade .channel-bar {
+    gap: 5px;
+  }
   .trade .channel-bar .channels button {
-    font-size: 12px;
-    padding: 8px 6px;
+    font-size: clamp(12px, 3.4vw, 14px);
+    padding: 9px clamp(5px, 1.8vw, 9px);
+  }
+  .trade .feed-topic {
+    width: 36px;
+    height: 36px;
+    overflow: hidden;
+  }
+  .trade .feed-topic svg:first-child {
+    display: block;
+    left: 10px;
+  }
+  .trade .feed-topic svg:last-child {
+    display: none;
   }
   .trade .feed-topic select {
-    max-width: 96px;
+    width: 36px;
+    opacity: 0;
+    padding: 0;
+    position: absolute;
+    inset: 0;
+    height: 36px;
+  }
+  .trade .feed-topic:focus-within {
+    outline: 2px solid currentColor;
+  }
+  .trade .feed-topic:has(option:checked:not([value=''])) {
+    background: var(--action);
+    color: white;
   }
 }

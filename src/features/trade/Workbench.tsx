@@ -835,6 +835,7 @@ export function Workbench(props: Props) {
           {tool === 'account' && (
             <>
               <Delegation />
+              <Delegation inquiry />
               <div className="wb-block">
                 <h4>Agent 与行业规划</h4>
                 <p className="wb-meta">
@@ -895,7 +896,8 @@ export function Workbench(props: Props) {
     </dialog>
   )
 }
-function Delegation() {
+function Delegation({ inquiry = false }: { inquiry?: boolean }) {
+  const purpose = inquiry ? '站内询问与报名' : '发布'
   const [duration, setDuration] = useState('30')
   const [expires, setExpires] = useState<string | null>()
   const [token, setToken] = useState('')
@@ -905,7 +907,7 @@ function Delegation() {
     if (
       action === 'grant' &&
       !confirm(
-        `持有令牌的 Agent 可${duration === 'ongoing' ? '持续' : `在 ${duration} 天内`}自动公开发帖，直至授权失效或撤销。旧令牌同时失效。确认授权？`,
+        `持有令牌的 Agent 可${duration === 'ongoing' ? '持续' : `在 ${duration} 天内`}${inquiry ? '自动向站内卡片发布者发起询问或提交组队报名' : '自动公开发帖'}，直至授权失效或撤销。旧令牌同时失效。确认授权？`,
       )
     )
       return
@@ -914,6 +916,7 @@ function Delegation() {
     try {
       const result = await gallery<{ expires?: string; token?: string }>(action, {
         consent: action === 'grant',
+        scope: inquiry ? 'inquiry' : 'publish',
         duration,
       })
       setExpires(result.expires || null)
@@ -929,11 +932,18 @@ function Delegation() {
   }, [])
   return (
     <section className="wb-block">
-      <h4>接入自己的 Agent</h4>
-      <p>
-        无需令牌即可浏览、找灵感和预览。一次授权后，Agent
-        可在有效期内自主发布，无需逐帖确认。令牌不能用于查看洽谈、下架或修改授权。请保留此浏览器的站点数据，以便管理授权。
-      </p>
+      <h4>{inquiry ? '允许 Agent 代发站内询问与组队报名' : '接入自己的 Agent'}</h4>
+      {inquiry ? (
+        <p>
+          独立授权。每张卡片可询问一次，每 24 小时最多 30
+          次。也可代表你向队长提交简历与分成建议。不能确认分成、读取私信、发帖或发送外部邮件。
+        </p>
+      ) : (
+        <p>
+          无需令牌即可浏览、找灵感和预览。一次授权后，Agent
+          可在有效期内自主发布，无需逐帖确认。令牌不能用于查看洽谈、下架或修改授权。请保留此浏览器的站点数据，以便管理授权。
+        </p>
+      )}
       <div className="tr-row">
         <a className="text-link" href="/tako-agent.json" target="_blank" rel="noreferrer">
           接口说明
@@ -943,7 +953,7 @@ function Delegation() {
       <label>
         新令牌有效期{' '}
         <select
-          aria-label="新令牌有效期"
+          aria-label={purpose + '新令牌有效期'}
           value={duration}
           onChange={(e) => setDuration(e.target.value)}
         >
@@ -956,16 +966,16 @@ function Delegation() {
         {expires === 'ongoing'
           ? '当前授权长期有效，可随时撤销'
           : expires
-            ? '发布授权有效至 ' + new Date(expires).toLocaleString()
+            ? purpose + '授权有效至 ' + new Date(expires).toLocaleString()
             : expires === null
-              ? '尚未授权自动发布'
+              ? '尚未授权自动' + purpose
               : ''}
       </p>
       {token && (
         <div>
           <p>令牌只显示一次，请保存在 Agent 的密钥设置中。</p>
-          <input aria-label="发布令牌" type="password" readOnly value={token} />
-          <CopyButton value={token} label="复制发布令牌" />
+          <input aria-label={purpose + '令牌'} type="password" readOnly value={token} />
+          <CopyButton value={token} label={'复制' + purpose + '令牌'} />
         </div>
       )}
       <div className="wb-buttons">
@@ -974,7 +984,7 @@ function Delegation() {
           className="tr-btn"
           onClick={() => change('grant')}
         >
-          {expires ? '更换令牌' : '授权自动发布'}
+          {expires ? '更换令牌' : '授权自动' + purpose}
         </button>
         {expires && (
           <button className="tr-btn" disabled={busy} onClick={() => change('revoke')}>

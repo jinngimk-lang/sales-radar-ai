@@ -55,10 +55,39 @@ test('an intermediary can research both sides of a product and audit every accou
   assert.ok(leads.some((x) => x.side === 'buyer' && x.name === 'Counter Culture Coffee'))
   assert.ok(leads.some((x) => x.side === 'supplier'))
   assert.ok(
-    leads.every((x) => x.url.startsWith('https://') && x.observed && x.summary && x.profiles.length),
+    leads.every(
+      (x) => x.url.startsWith('https://') && x.observed && x.summary && x.profiles.length,
+    ),
   )
   const suppliers = shortlist(plan('industrial robots', 'buyer'))
   assert.ok(suppliers.some((x) => x.name === 'KUKA' && x.side === 'supplier'))
   assert.ok(suppliers.every((x) => x.side === 'supplier' || x.side === 'both'))
   assert.deepEqual(shortlist(plan('咖啡机维修工具', 'seller')), [])
+})
+
+import { highlights } from './platformPosts'
+test('post ranking keeps original sources, filters by role and respects search boundaries', () => {
+  const p = plan('工业机器人', 'seller')
+  const base = shortlist(p)[0]
+  const a = {
+    ...base,
+    sector: '平台内容',
+    provider: 'X',
+    name: 'industrial robots',
+    summary: 'looking for 3 units',
+    url: 'https://x.com/demo/status/1234',
+  }
+  const cards = highlights(
+    [a, { ...a, url: a.url + '?s=2' }, { ...a, url: 'https://x.com/demo' }],
+    p,
+    'X',
+    '',
+    '',
+  )
+  assert.equal(cards.length, 1)
+  assert.equal(cards[0].a.url, a.url)
+  assert.equal(highlights([a], { ...p, role: 'buyer' }, 'X', '', '').length, 0)
+  assert.equal(highlights([], p, '', '欧洲', '').length, 0)
+  assert.equal(highlights([], p, '小红书', '', '').length, 0)
+  assert.ok(highlights([], p, 'Reddit', '', '').every((c) => c.archived))
 })

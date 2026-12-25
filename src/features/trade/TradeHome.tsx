@@ -36,6 +36,7 @@ import {
   shortlist,
   sides,
 } from './planner'
+import { highlights } from './platformPosts'
 import { Gallery } from './Gallery'
 import { AccountCard, Detail, Dialog, identity, read, write, api } from './components'
 import { Rooms } from './Rooms'
@@ -245,8 +246,8 @@ export function TradeHome() {
     setCount(12)
     onlyTimely(false)
   }
-  function go(next: Page) {
-    if (next === 'discover' && page === 'discover' && !sample) {
+  function go(next: Page, reset = false) {
+    if (next === 'discover' && (reset || page === 'discover') && !sample) {
       cancel.current.abort()
       setSample(true)
       setSources([])
@@ -474,6 +475,25 @@ export function TradeHome() {
       (upcoming(x.a) ? x.a.deadline! : 'z').localeCompare(upcoming(y.a) ? y.a.deadline! : 'z'),
     )
   if (order === '有公开账号优先') matches.sort((x, y) => y.a.profiles.length - x.a.profiles.length)
+  const picks =
+    page === 'discover' &&
+    !sample &&
+    !planning &&
+    !layout &&
+    !country &&
+    !sector &&
+    !side &&
+    !timely &&
+    !order
+      ? highlights(
+          matches.map((x) => x.a),
+          p,
+          platform || selectedPlatform,
+          scope,
+          activeRoute,
+        )
+      : []
+  const ordinary = matches.filter((x) => !picks.some((c) => c.a === x.a))
   const items = list.map((x) => x.a)
   const profiles = accountsFor(items)
   const reset = () => {
@@ -729,6 +749,10 @@ export function TradeHome() {
               publishing={publishing}
               publish={() => publish(true)}
               close={() => publish(false)}
+              published={() => {
+                publish(false)
+                go('discover', true)
+              }}
               save={changeSave}
               saved={isSaved}
               ask={(pair) => openTool('command', pair)}
@@ -963,6 +987,50 @@ export function TradeHome() {
                     />
                   </div>
                 </div>
+                {!!picks.length && (
+                  <div className="pick-group">
+                    <h3>值得先看的原帖与公告</h3>
+                    <p className="fine">
+                      按产品、供需用语、规格和时效筛选，最多四条。收录原帖仅供回查，请核实当前需求。
+                    </p>
+                    <div className="post-results">
+                      {picks.map(({ a, reason, cover, archived }) => (
+                        <article key={a.url}>
+                          <button className="pick-body" onClick={() => select({ a, p })}>
+                            {cover ? (
+                              <div className="pick-cover">
+                                <img alt="" src={'/gallery/' + cover + '.webp'} />
+                                <small>场景示意</small>
+                              </div>
+                            ) : (
+                              <div className="pick-banner">
+                                <span>{a.provider}</span>
+                                {a.deadline ? '最早截止 ' + a.deadline : '检索摘要'}
+                              </div>
+                            )}
+                            <div className="pick-text">
+                              <small>
+                                {a.provider} · {archived ? '历史原帖' : a.published || '公开索引'}
+                              </small>
+                              <b>{a.name}</b>
+                              <span>{a.summary}</span>
+                              <em>{reason}</em>
+                            </div>
+                          </button>
+                          <div className="pick-bottom">
+                            <a target="_blank" rel="noreferrer" href={a.url}>
+                              {a.stage ? '查看公告' : '打开原帖'}
+                            </a>
+                            <button onClick={() => changeSave({ a, p })}>
+                              {isSaved({ a, p }) ? '取消收藏' : '收藏'}
+                            </button>
+                            <button onClick={() => openTool('command', { a, p })}>问 Agent</button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {layout === '对照表' ? (
                   <div className="compare">
                     <table>
@@ -999,7 +1067,7 @@ export function TradeHome() {
                   </div>
                 ) : (
                   <div className={'results ' + (layout ? 'compact' : '')} aria-live="polite">
-                    {matches.slice(0, count).map((pair) => (
+                    {ordinary.slice(0, count).map((pair) => (
                       <AccountCard
                         key={saveId(pair)}
                         a={pair.a}
@@ -1017,13 +1085,13 @@ export function TradeHome() {
                     ))}
                   </div>
                 )}
-                {count < matches.length && (
+                {count < ordinary.length && (
                   <button className="tr-btn more" onClick={() => setCount(count + 12)}>
                     显示更多
                     <ChevronDown />
                   </button>
                 )}
-                {!matches.length && (
+                {!matches.length && !picks.length && (
                   <div className="blank">
                     <Box />
                     {page === 'saved' && !list.length ? (

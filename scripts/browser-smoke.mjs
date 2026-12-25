@@ -209,6 +209,7 @@ async function main() {
     await page.select('[aria-label="行业筛选"]', '精品咖啡')
     await click('精品烘焙商如何采购生豆？从一份透明度报告看起', '.story-title')
     await waitForBodyIncludes(page, '首次联系草稿')
+    await page.click('.story-info .contact-draft summary')
     await click('生成中文')
     await click('生成英文')
     await page.click('.story-info .save')

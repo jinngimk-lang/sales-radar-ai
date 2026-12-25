@@ -241,6 +241,7 @@ export function AccountCard({
   )
 }
 export function DetailBody({
+  editorial = false,
   a,
   saved,
   toggle,
@@ -249,6 +250,7 @@ export function DetailBody({
   explore,
   ask,
 }: {
+  editorial?: boolean
   ask: () => void
   p: Plan
   close: () => void
@@ -261,7 +263,7 @@ export function DetailBody({
   return (
     <>
       <AccountHeading {...{ a, saved, toggle }} />
-      <section>
+      <section className={editorial ? 'source-compact' : ''}>
         <h4>
           {a.provider} · {a.observed} 查阅
         </h4>
@@ -280,23 +282,28 @@ export function DetailBody({
           查看原文 · {new URL(a.url).hostname}
         </a>
       </section>
-      <section>
-        <h4>
-          {p.product} · {sides[a.side]}
-        </h4>
-        <p>
-          {match?.why || a.note || '建议先向对方核实业务范围。'} {match && a.note}
-        </p>
-        <p className="muted">需要确认{p.check}。当前采购意向未知。</p>
-        <div className="tr-row">
-          <button className="text-link" onClick={explore}>
-            查找同领域企业
-          </button>
-          <button className="text-link" onClick={ask}>
-            让 Agent 分析
-          </button>
-        </div>
-      </section>
+      {!editorial && (
+        <section>
+          <h4>
+            {p.product} · {sides[a.side]}
+          </h4>
+          <p>
+            {match?.why || a.note || '建议先向对方核实业务范围。'} {match && a.note}
+          </p>
+          <p className="muted">需要确认{p.check}。当前采购意向未知。</p>
+          {a.sector === '平台内容' && (
+            <p className="fine">摘要来自公开帖。可复制下方草稿，在原平台核对作者并联系。</p>
+          )}
+          <div className="tr-row">
+            <button className="text-link" onClick={explore}>
+              查找同领域企业
+            </button>
+            <button className="text-link" onClick={ask}>
+              让 Agent 分析
+            </button>
+          </div>
+        </section>
+      )}
       {!!a.profiles.length && (
         <section>
           <h4>{a.provider === '企业官网' ? '官网列出的账号' : '公开链接'}</h4>
@@ -307,9 +314,20 @@ export function DetailBody({
           </div>
         </section>
       )}
-      <section>
+      {editorial && (
+        <div className="tr-row compact-actions">
+          <button className="tr-btn" onClick={ask}>
+            让 Agent 分析
+          </button>
+          <button className="tr-btn" onClick={explore}>
+            查找同领域企业
+          </button>
+        </div>
+      )}
+      <details className="contact-draft" open={editorial ? undefined : true}>
+        <summary>首次联系草稿</summary>
+        {editorial && <p className="fine">联系前先确认{p.check}。当前采购意向未知。</p>}
         <div className="tr-between">
-          <h4>首次联系草稿</h4>
           <button
             className="text-link"
             onClick={() => {
@@ -334,7 +352,7 @@ export function DetailBody({
             创建洽谈邀请
           </button>
         </div>
-      </section>
+      </details>
     </>
   )
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Bot } from 'lucide-react'
 import { type Role } from './planner'
 import { api } from './components'
+import { Note } from './CardContent'
 import { problem } from './publishing'
 
 export const stages = [
@@ -88,6 +89,7 @@ type Suggestion = {
   stage: number
   title: string
   why: string
+  note?: string
   description?: string
   headline?: string
 }
@@ -98,6 +100,9 @@ export function SceneCoach({
   stage,
   apply,
   draft,
+  channel,
+  tone,
+  projectKind,
   onIdea,
   polish,
   onBusy,
@@ -107,7 +112,10 @@ export function SceneCoach({
   autoPolish: boolean
   consume: () => void
   onBusy: (v: boolean) => void
-  draft: { title: string; description: string }
+  draft: { title: string; note: string; description: string }
+  channel: string
+  tone: string
+  projectKind: string
   onIdea: (stage: number, line: string) => void
   polish: (x: Suggestion) => void
   product: string
@@ -177,7 +185,7 @@ export function SceneCoach({
     if (product.trim() && news) onIdea(idea, lines[idea])
   }, [news, idea, cover, role])
   const [context, save] = useState('')
-  const scope = product + '|' + role + '|' + choice
+  const scope = JSON.stringify([product, role, choice, channel, tone, projectKind])
   const turns = context === scope ? history : []
   const signature = JSON.stringify([scope, draft, stage])
   const latest = useRef({ signature, cover })
@@ -207,7 +215,7 @@ export function SceneCoach({
   async function ask() {
     if (!product.trim() || busy || !news) return
     if (autoPolish) consume()
-    const q = question.trim() || '结合商品和近期报道策划封面，润色标题与合作说明'
+    const q = question.trim() || '结合产品、场景和相关报道，一次创作标题、图文随笔和合作说明'
     alert('')
     wait(true)
     onBusy(true)
@@ -219,6 +227,9 @@ export function SceneCoach({
           role,
           term: product,
           inspiration: choice,
+          channel,
+          tone,
+          projectKind,
           draft,
           stage,
           photo,
@@ -232,7 +243,7 @@ export function SceneCoach({
       if (latest.current.signature === signature && latest.current.cover === cover) {
         apply(suggestion.stage, suggestion.title)
         polish(suggestion)
-        notice('已更新标题、说明和封面。可在发布文案处撤销。')
+        notice('已更新标题、随笔和合作说明。可在发布文案处撤销。')
       } else notice('草稿有新改动，已保留手写内容。')
       set('')
     } catch (e) {
@@ -324,13 +335,14 @@ export function SceneCoach({
         </div>
       )}
       <div>
-        <h4>标题与合作说明</h4>
+        <h4>标题、随笔与合作说明</h4>
         {turns.map(({ q, answer }, i) => (
           <section key={i}>
             <p>{q}</p>
             <strong>{answer.title}</strong>
             <p>{answer.why}</p>
             {answer.headline && <b>{answer.headline}</b>}
+            <Note text={answer.note} />
             {answer.description && <p>{answer.description}</p>}
             <button
               type="button"
@@ -359,7 +371,7 @@ export function SceneCoach({
           disabled={!product.trim() || busy || !news}
           onClick={ask}
         >
-          {busy ? '润色中…' : turns.length ? '继续讨论' : '找趣味点并润色'}
+          {busy ? '润色中…' : turns.length ? '继续讨论' : '一键创作与润色'}
         </button>
         {tip && <p role="status">{tip}</p>}
         <p className="fine">

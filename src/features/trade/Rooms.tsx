@@ -67,15 +67,21 @@ export function Rooms({
   const [records, setRecords] = useState<{ access: Access; state?: State }[]>([])
   const [loading, load] = useState(false)
   const [batch, more] = useState(1)
+  type Invitation = { id: string; title: string; byline: string; source: string }
+  type Pending = { id: string; title: string; count: number }
+  const [pending, setPending] = useState<Pending[]>([])
+  const [invitations, setInvitations] = useState<Invitation[]>([])
   const [inbox, setInbox] = useState<Inquiry[]>([])
   const [issue, setIssue] = useState('')
   const [revision, refresh] = useState(0)
   useEffect(() => {
     if (active || invite || !read('publisher', '')) return
     let live = true
-    gallery<{ items: Inquiry[] }>('inbox')
-      .then(({ items }) => {
+    gallery<{ items: Inquiry[]; invites?: Invitation[]; pending?: Pending[] }>('inbox')
+      .then(({ items, invites, pending }) => {
         if (!live) return
+        setInvitations(invites || [])
+        setPending(pending || [])
         setIssue('')
         setInbox(items)
         const next = read<Access[]>('rooms', [])
@@ -116,7 +122,11 @@ export function Rooms({
     Promise.all(
       part.map(async (access) => {
         try {
-          const state = await api<State>('rooms', { id: access.id, token: access.token, action: 'read' })
+          const state = await api<State>('rooms', {
+            id: access.id,
+            token: access.token,
+            action: 'read',
+          })
           return { access, state }
         } catch {
           return { access, state: undefined }
@@ -133,7 +143,8 @@ export function Rooms({
     }
   }, [tab, active, recents, batch, revision, invite])
   const visible = records.filter(
-    ({ state }) => state && (tab === 'communication' || (state.intent?.buyer && state.intent.seller)),
+    ({ state }) =>
+      state && (tab === 'communication' || (state.intent?.buyer && state.intent.seller)),
   )
   const [form, show] = useState(creating || !!invite)
   const [name, setName] = useState('')
@@ -221,7 +232,10 @@ export function Rooms({
           <h3>
             {invite
               ? preview
-                ? (en ? 'Invitation · ' : '受邀加入 · ') + roles[preview.role] + ' · ' + preview.product
+                ? (en ? 'Invitation · ' : '受邀加入 · ') +
+                  roles[preview.role] +
+                  ' · ' +
+                  preview.product
                 : err
                   ? en
                     ? 'Invitation unavailable'
@@ -278,9 +292,19 @@ export function Rooms({
               disabled={busy || !name.trim() || (invite ? !preview : !item.trim())}
               className="tr-btn blue"
             >
-              {invite ? (en ? 'Join discussion' : '确认加入') : en ? 'Create discussion' : '创建洽谈室'}
+              {invite
+                ? en
+                  ? 'Join discussion'
+                  : '确认加入'
+                : en
+                  ? 'Create discussion'
+                  : '创建洽谈室'}
             </button>
-            <button type="button" className="tr-btn" onClick={() => (invite ? leave() : show(false))}>
+            <button
+              type="button"
+              className="tr-btn"
+              onClick={() => (invite ? leave() : show(false))}
+            >
               {en ? 'Cancel' : '取消'}
             </button>
           </div>
@@ -331,6 +355,30 @@ export function Rooms({
                     </button>
                   </div>
                   {issue && <p role="alert">{issue}</p>}
+                  {pending.map((v) => (
+                    <div className="panel" key={v.id}>
+                      <b>
+                        {en ? 'Pending applications' : '组队报名待审核'} · {v.count}
+                      </b>
+                      <p>{v.title}</p>
+                      <a className="tr-btn" href={'/app/home?card=' + v.id}>
+                        {en ? 'Review applications' : '查看简历与提议'}
+                      </a>
+                    </div>
+                  ))}
+                  {invitations.map((v) => (
+                    <div className="panel" key={v.id}>
+                      <b>
+                        {en ? 'Team invitation' : '组队邀请'} · {v.byline}
+                      </b>
+                      <p>
+                        {v.source} · {v.title}
+                      </p>
+                      <a className="tr-btn" href={'/app/home?card=' + v.id}>
+                        {en ? 'Review project' : '查看提议与分成'}
+                      </a>
+                    </div>
+                  ))}
                   {inbox
                     .filter((x) => !x.room)
                     .map((x) => (
@@ -338,6 +386,7 @@ export function Rooms({
                         <b>
                           {x.title} · {x.incoming ? (en ? 'From ' : '来自 ') : en ? 'To ' : '发给 '}
                           {x.name}
+                          {x.automated && (en ? ' · Agent' : ' · Agent 代询')}
                         </b>
                         <p style={{ overflowWrap: 'anywhere' }}>{x.text}</p>
                         {x.incoming ? (
@@ -362,22 +411,25 @@ export function Rooms({
                         )}
                       </div>
                     ))}
-                  {!inbox.some((x) => !x.room) && (
+                  {!pending.length && !invitations.length && !inbox.some((x) => !x.room) && (
                     <p className="fine">{en ? 'No pending inquiries' : '暂无待处理的询问'}</p>
                   )}
                 </>
               )}
-              {!recents.length && !inbox.some((x) => !x.room) && (
-                <div className="blank">
-                  <MessagesSquare />
-                  <h3>{en ? 'No discussions yet' : '还没有洽谈'}</h3>
-                  <p>
-                    {en
-                      ? 'Invite a buyer, seller or intermediary to review requirements together.'
-                      : '创建一个房间，邀请买家、卖家或中间商共同核对需求。'}
-                  </p>
-                </div>
-              )}
+              {!recents.length &&
+                !pending.length &&
+                !invitations.length &&
+                !inbox.some((x) => !x.room) && (
+                  <div className="blank">
+                    <MessagesSquare />
+                    <h3>{en ? 'No discussions yet' : '还没有洽谈'}</h3>
+                    <p>
+                      {en
+                        ? 'Invite a buyer, seller or intermediary to review requirements together.'
+                        : '创建一个房间，邀请买家、卖家或中间商共同核对需求。'}
+                    </p>
+                  </div>
+                )}
               {recents.map((a) => (
                 <button className="room-line" key={a.token} onClick={() => setActive(a)}>
                   <MessagesSquare />
@@ -467,7 +519,9 @@ export function Rooms({
                               {en ? 'Version ' : '第 '}
                               {r.revision}
                               {en ? '' : ' 版'} ·{' '}
-                              {new Date(Math.max(r.intent!.buyer!, r.intent!.seller!)).toLocaleString()}
+                              {new Date(
+                                Math.max(r.intent!.buyer!, r.intent!.seller!),
+                              ).toLocaleString()}
                             </span>
                             <span>{r.terms.slice(0, 110)}</span>
                           </>
@@ -484,7 +538,11 @@ export function Rooms({
                   })}
                   {recents.length > 10 && (
                     <div className="tr-row">
-                      <button className="tr-btn" disabled={batch === 1} onClick={() => more(batch - 1)}>
+                      <button
+                        className="tr-btn"
+                        disabled={batch === 1}
+                        onClick={() => more(batch - 1)}
+                      >
                         {en ? 'Previous' : '上一页'}
                       </button>
                       {batch}
@@ -539,7 +597,13 @@ function Thread({ access, exit, en }: { access: Access; exit: () => void; en: bo
       if (response.invite) {
         setLinkRole(fields.role as Role)
         setLink(
-          location.origin + '/app/home#invite=' + access.id + '.' + response.invite + '.' + fields.role,
+          location.origin +
+            '/app/home#invite=' +
+            access.id +
+            '.' +
+            response.invite +
+            '.' +
+            fields.role,
         )
         setRoom((old) =>
           old ? { ...old, pending: [...new Set([...old.pending, fields.role as Role])] } : old,
@@ -673,7 +737,11 @@ function Thread({ access, exit, en }: { access: Access; exit: () => void; en: bo
                     value={inviteUrl}
                     onFocus={(e) => e.target.select()}
                   />
-                  <CopyButton en={en} value={inviteUrl} label={en ? 'Copy invitation' : '复制邀请'} />
+                  <CopyButton
+                    en={en}
+                    value={inviteUrl}
+                    label={en ? 'Copy invitation' : '复制邀请'}
+                  />
                 </div>
               )}
               <div className="messages" aria-live="polite" ref={box}>
@@ -750,7 +818,9 @@ function Thread({ access, exit, en }: { access: Access; exit: () => void; en: bo
                             en ? 'Quantity and minimum order · ' : '数量与起订量 · ',
                             en ? 'Samples and acceptance · ' : '样品和验收标准 · ',
                             en ? 'Currency, unit price and taxes · ' : '币种、单价和含税范围 · ',
-                            en ? 'Destination, shipping and delivery date · ' : '交货地、方式与交期 · ',
+                            en
+                              ? 'Destination, shipping and delivery date · '
+                              : '交货地、方式与交期 · ',
                             en
                               ? 'Introduction scope, fees and triggers · '
                               : '引荐职责、费用及触发条件 · ',
