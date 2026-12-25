@@ -162,9 +162,27 @@ async function main() {
     await checkPalette('.tr-nav button, .board-head button, .board-head h1')
     if (await page.$('aside nav')) throw Error('legacy nav')
     if (await page.$('nav button:has(.lucide-sliders-horizontal)')) throw Error('duplicate search')
+    await click('细化搜索', '.examples button')
+    if (
+      await page.evaluate(() =>
+        document.querySelector('.trade-modal')?.innerText.includes('网页查询'),
+      )
+    )
+      throw Error('empty search shows a made-up query')
+    await page.keyboard.press('Escape')
     await page.type('.finder input', '工业机器人')
     await click('细化搜索', '.examples button')
     await waitForBodyIncludes(page, '机器人夹爪')
+    const productField = '.trade-modal input[placeholder="输入产品名称或规格"]'
+    await page.click(productField, { clickCount: 3 })
+    await page.type(productField, '咖啡生豆')
+    await waitForBodyIncludes(page, '咖啡包装袋')
+    if (
+      await page.evaluate(() =>
+        document.querySelector('.trade-modal')?.innerText.includes('机器人夹爪'),
+      )
+    )
+      throw Error('old product suggestions after editing refined search')
     await page.keyboard.press('Escape')
     await page.click('.poster')
     await page.waitForSelector('.slide-picks')

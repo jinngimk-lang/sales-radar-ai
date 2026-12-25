@@ -61,12 +61,27 @@ function matte(ctx: CanvasRenderingContext2D, w: number, h: number) {
   // Only remove white connected to the outside, preserving internal white logos.
   const im = ctx.getImageData(0, 0, w, h),
     d = im.data,
-    queue = new Int32Array(w * h)
+    queue = new Int32Array(w * h),
+    seen = new Uint8Array(w * h)
+  // Colored packaging often has a light grey studio shadow. Use the more
+  // conservative white threshold for neutral hardware and pale subjects.
+  let colored = 0
+  for (let j = 0; j < d.length; j += 4) {
+    if (d[j + 3] && Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]) > 65)
+      colored++
+  }
+  const vivid = colored > w * h * 0.08
   let start = 0,
     end = 0
   function add(n: number) {
+    if (seen[n]) return
+    seen[n] = 1
     const j = n * 4
-    if (!d[j + 3] || Math.min(d[j], d[j + 1], d[j + 2]) < 240) return
+    const low = Math.min(d[j], d[j + 1], d[j + 2])
+    const chroma = Math.max(d[j], d[j + 1], d[j + 2]) - low
+    const shadow =
+      vivid && ((low > 125 && chroma < 45) || (low > 90 && chroma < 24 && n > w * h * 0.7))
+    if (d[j + 3] && low < (vivid ? 208 : 240) && !shadow) return
     d[j + 3] = 0
     queue[end++] = n
   }
@@ -87,7 +102,22 @@ function matte(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
   // Fall back to a white studio plate when the subject is also white.
   if (end > w * h * 0.93 || end < w * h * 0.12) return
-  ctx.putImageData(im, 0, 0)
+  // Align the visible product with the surface instead of its white margin.
+  let left = w,
+    right = 0,
+    top = h,
+    bottom = 0
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!d[(y * w + x) * 4 + 3]) continue
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  ctx.canvas.width = right - left + 5
+  ctx.canvas.height = bottom - top + 5
+  ctx.putImageData(im, 2 - left, 2 - top)
 }
 export async function splitSheet(src: string) {
   const sheet = new Image()

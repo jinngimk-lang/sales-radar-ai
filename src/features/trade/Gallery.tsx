@@ -834,6 +834,11 @@ function Composer({
   const [illustrate, showScene] = useState(true)
   const [dragging, drag] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
+  const previewArea = useRef<HTMLDivElement>(null)
+  function revealPreview() {
+    if (window.matchMedia('(max-width: 780px)').matches)
+      previewArea.current?.scrollIntoView({ block: 'start' })
+  }
   const lastDraft = useRef({ title: '', description: '' })
   const [undo, setUndo] = useState<{
     title: string
@@ -1058,6 +1063,7 @@ function Composer({
         />
       ) : (
         <div
+          ref={previewArea}
           className={'cover-preview' + (dragging ? ' over' : '')}
           onDragOver={(e) => {
             e.preventDefault()
@@ -1119,6 +1125,26 @@ function Composer({
               {labels[as]} · {shown && illustrate && variant >= 0 ? stages[variant] : '封面预览'}
             </small>
           </div>
+          {!!views.length && (
+            <div className="quick-angles" aria-label="切换预览">
+              {['首图', ...faceTitles].map((label, i) => {
+                const target = i ? images.length + i - 1 : 0
+                return (
+                  <button
+                    type="button"
+                    key={label}
+                    aria-pressed={target === frame}
+                    onClick={() => {
+                      setFrame(target)
+                      showScene(true)
+                    }}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           {!!shown && variant >= 0 && (
             <button
               type="button"
@@ -1185,6 +1211,7 @@ function Composer({
                     onClick={() => {
                       setFrame(i)
                       showScene(false)
+                      revealPreview()
                     }}
                   >
                     <img src={src} alt={'原图 ' + (i + 1)} />
@@ -1284,6 +1311,7 @@ function Composer({
                       onClick={() => {
                         setFrame(i + images.length)
                         showScene(true)
+                        revealPreview()
                       }}
                     >
                       <img src={src} alt={faceTitles[i]} />
@@ -1489,6 +1517,7 @@ function Composer({
               choose(i)
               setFrame(0)
               showScene(true)
+              revealPreview()
               if (autoLabel) caption('')
             }}
             original

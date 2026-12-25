@@ -66,6 +66,17 @@ const platforms: Record<string, string> = {
   小红书: 'xiaohongshu.com',
   抖音: 'douyin.com',
 }
+function platformQuery(platform: string, source: Plan, region: string, route?: RouteIdea) {
+  const zh = ['抖音', '小红书'].includes(platform)
+  return [
+    zh ? source.product : source.term,
+    zh ? route?.label : route?.terms,
+    zh ? region : regionNames[region],
+    'site:' + platforms[platform],
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))]
 const tabs = [
   ['discover', '全球发现'],
@@ -166,7 +177,7 @@ export function TradeHome() {
   const [country, setCountry] = useState('')
   const [platform, setPlatform] = useState('')
   const [side, setSide] = useState('')
-  const [keyword, setKeyword] = useState(() => (draft.trim() ? plan(draft, 'seller').term : ''))
+  const [keyword, setKeyword] = useState(() => draft.trim())
   const [routeRegion, setRouteRegion] = useState(region)
   const [angle, setAngle] = useState('')
   const [network, setNetwork] = useState('')
@@ -383,15 +394,10 @@ export function TradeHome() {
         platform: 'Website',
       })
     for (const platform of focus ? [focus] : Object.keys(platforms)) {
-      const zh = ['抖音', '小红书'].includes(platform)
-      const words = zh ? next.product : term
-      const intent = zh ? path?.label : path?.terms
       searches.push({
         key: platform,
         url: 'web',
-        query: [words, intent, zh ? searchRegion : areas, 'site:' + platforms[platform]]
-          .filter(Boolean)
-          .join(' '),
+        query: platformQuery(platform, next, searchRegion, path),
         platform,
       })
     }
@@ -413,7 +419,7 @@ export function TradeHome() {
     setRecent(history)
     write('recent', history)
     setNetwork(focus)
-    setKeyword(term)
+    setKeyword(next.product)
     setAngle(path?.label || '')
     await Promise.all(
       searches.map(async (s) => {
@@ -474,7 +480,7 @@ export function TradeHome() {
     setPaneContext(p)
     setRouteRegion(scope)
     setNetwork(selectedPlatform)
-    setKeyword(p.term)
+    setKeyword(p.product)
     setAngle(activeRoute)
     show('routes')
   }
@@ -486,6 +492,11 @@ export function TradeHome() {
     paneContext ||
     focusLead?.p ||
     (draft.trim() && draft.trim() !== p.product ? plan(draft, p.role) : p)
+  const refined =
+    dialog === 'routes' && keyword.trim() && keyword.trim() !== current.product
+      ? plan(keyword, current.role)
+      : current
+  const direction = refined.routes.find((r) => r.label === angle)
   function openTool(name: ToolName | 'routes', lead?: Saved) {
     if (toolsMenu.current?.open) {
       toolsMenu.current.open = false
@@ -495,7 +506,7 @@ export function TradeHome() {
     if (lead) setPaneContext(undefined)
     if (name === 'routes') {
       setRouteRegion(region)
-      setKeyword(sample && !draft.trim() ? '' : current.term)
+      setKeyword(sample && !draft.trim() ? '' : current.product)
       setAngle(current === p ? activeRoute : '')
       setNetwork(selectedPlatform)
       show('routes')
@@ -749,6 +760,7 @@ export function TradeHome() {
                         <Package />
                         {p.product}
                         {scope ? ' · ' + scope : ''}
+                        {selectedPlatform ? ' · ' + selectedPlatform : ''}
                         {sample ? ' · 示例' : ''}
                       </div>
                     )}
@@ -826,7 +838,14 @@ export function TradeHome() {
                           key={t.label}
                           title={t.why}
                           aria-pressed={activeRoute === t.label}
-                          onClick={() => search(p.product, p.role, { route: t, phrase: p.term })}
+                          onClick={() =>
+                            search(p.product, p.role, {
+                              route: t,
+                              phrase: p.term,
+                              network: selectedPlatform,
+                              region: scope,
+                            })
+                          }
                         >
                           {t.label}
                         </button>
@@ -1107,47 +1126,23 @@ export function TradeHome() {
         />
       )}
       {dialog === 'routes' && (
-        <Dialog
-          title={(sample && !draft.trim() ? '' : current.product + ' · ') + '细化搜索'}
-          close={close}
-        >
-          <p className="muted">
-            选择一个方向重新检索，也可以单独指定平台。
-            {!(sample && !draft.trim()) && <>先核实{current.check}。</>}
-          </p>
-          {!(sample && !draft.trim()) &&
-            current.routes.map((t) => (
-              <button
-                key={t.label}
-                className="path-row"
-                aria-pressed={angle === t.label}
-                onClick={() => setAngle(angle === t.label ? '' : t.label)}
-              >
-                <Network />
-                <div>
-                  <b>{t.label}</b>
-                  <p>{t.why}</p>
-                </div>
-                {angle === t.label && <Check />}
-              </button>
-            ))}
-          {!(sample && !draft.trim()) && related(current).length > 0 && (
-            <section>
-              <h4>沿配套产品继续找</h4>
-              <div className="tr-row">
-                {related(current).map((item) => (
-                  <button key={item} className="tr-btn" onClick={() => search(item, current.role)}>
-                    {item}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          <section>
-            <h4>检索条件</h4>
+        <Dialog title="细化搜索" close={close}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (keyword.trim())
+                void search(refined.product, refined.role, {
+                  phrase: refined.term,
+                  region: routeRegion,
+                  network,
+                  route: direction,
+                })
+            }}
+          >
             <label>
               产品关键词
               <input
+                placeholder="输入产品名称或规格"
                 maxLength={100}
                 value={keyword}
                 onChange={(e) => {
@@ -1169,34 +1164,68 @@ export function TradeHome() {
                 set={setNetwork}
                 items={Object.keys(platforms)}
               />
-              <button
-                className="tr-btn blue"
-                disabled={!keyword.trim()}
-                onClick={() =>
-                  search(current.product, current.role, {
-                    phrase: keyword,
-                    region: routeRegion,
-                    network,
-                    route: current.routes.find((x) => x.label === angle),
-                  })
-                }
-              >
+              <button className="tr-btn blue" disabled={!keyword.trim()} type="submit">
                 <Search />
-                检索{angle || '全部方向'}
+                检索{direction?.label || '全部方向'}
               </button>
             </div>
+            {!!keyword.trim() && (
+              <p className="fine">
+                网页查询 ·{' '}
+                {network
+                  ? platformQuery(network, refined, routeRegion, direction)
+                  : [searchPhrase(refined, direction), regionNames[routeRegion]]
+                      .filter(Boolean)
+                      .join(' ')}
+              </p>
+            )}
             <p className="fine">
-              网页查询 ·{' '}
-              {searchPhrase(
-                { ...current, term: keyword },
-                current.routes.find((x) => x.label === angle),
-              )}{' '}
-              {regionNames[routeRegion]} {network ? 'site:' + platforms[network] : ''}
+              指定行业方向或平台后查询公开网页和已收录企业。综合查询还会检索公告和历史合同。
             </p>
-            <p className="fine">
-              更换产品关键词后按新产品重新规划。指定行业或平台时检索公开网页和已收录企业，综合查询另查公告和历史合同。
-            </p>
-          </section>
+          </form>
+          {!!keyword.trim() && (
+            <>
+              {' '}
+              <p className="muted">可选行业方向，点击已选项可取消。 先核实{refined.check}。</p>
+              {refined.routes.map((t) => (
+                <button
+                  key={t.label}
+                  className="path-row"
+                  aria-pressed={angle === t.label}
+                  onClick={() => setAngle(angle === t.label ? '' : t.label)}
+                >
+                  <Network />
+                  <div>
+                    <b>{t.label}</b>
+                    <p>{t.why}</p>
+                  </div>
+                  {angle === t.label && <Check />}
+                </button>
+              ))}
+              {related(refined).length > 0 && (
+                <section>
+                  <h4>沿配套产品继续找</h4>
+                  <div className="tr-row">
+                    {related(refined).map((item) => (
+                      <button
+                        key={item}
+                        className="tr-btn"
+                        onClick={() =>
+                          search(item, refined.role, {
+                            region: routeRegion,
+                            network,
+                            phrase: plan(item, refined.role).term,
+                          })
+                        }
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
+          )}
         </Dialog>
       )}
       {dialog === 'history' && (
