@@ -10,7 +10,9 @@ from psycopg.types.json import Jsonb
 
 from .rooms import ROLES, Invalid, check, digest, empty, field, identifier, timestamp
 
-SLOTS = ("front", "side", "back", "company", "detail", "logo")
+VIEWS = ("aiFront", "aiSide", "aiBack")
+ORIGINALS = ("front", "side", "back", "company", "detail", "logo")
+SLOTS = ORIGINALS + VIEWS
 
 
 def image(raw):
@@ -258,12 +260,17 @@ def prepare(b, preview=False):
     photos = b.get("photos")
     check(
         isinstance(photos, dict)
-        and 0 < len(photos) <= 6
-        and (set(photos) - {"logo"})
+        and 0 < len(photos) <= len(SLOTS)
+        and (set(photos) & (set(ORIGINALS) - {"logo"}))
         and set(photos) <= set(SLOTS),
         "请至少上传一张图",
     )
     slots = [s for s in SLOTS if s in photos]
+    if b.get("freePhotos") is True:
+        meta["freePhotos"] = True
+    if set(photos) & set(VIEWS):
+        check(set(VIEWS) <= set(photos), "生成视图不完整，请重新检查")
+        meta["hasViews"] = True
     if b.get("topic"):
         meta["topic"] = field(b["topic"], 40)
     if b.get("headline"):
@@ -272,7 +279,7 @@ def prepare(b, preview=False):
         role=role,
         stage=stage,
         scale=scale,
-        slots=[k for k in slots if k != "logo"],
+        slots=[k for k in slots if k != "logo" and k not in VIEWS],
         branded="logo" in slots,
     )
     if preview:

@@ -207,8 +207,27 @@
                       "logo": {
                         "type": "string",
                         "maxLength": 699999
+                      },
+                      "aiFront": {
+                        "type": "string",
+                        "maxLength": 699999,
+                        "description": "Inferred image. Send all three generated angles or omit all."
+                      },
+                      "aiSide": {
+                        "type": "string",
+                        "maxLength": 699999,
+                        "description": "Inferred image. Send all three generated angles or omit all."
+                      },
+                      "aiBack": {
+                        "type": "string",
+                        "maxLength": 699999,
+                        "description": "Inferred image. Send all three generated angles or omit all."
                       }
                     }
+                  },
+                  "freePhotos": {
+                    "type": "boolean",
+                    "description": "Accept arbitrary photos in insertion slot order, without claiming an angle."
                   }
                 }
               }

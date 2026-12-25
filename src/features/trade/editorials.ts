@@ -17,6 +17,7 @@ export type Story = {
   caption?: string
   pair?: Pair
   post?: Listing
+  views?: string[]
   slides?: [string, string][]
 }
 const coffees = shortlist(plan('咖啡生豆', 'broker'))

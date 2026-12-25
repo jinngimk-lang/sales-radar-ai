@@ -73,7 +73,9 @@
       "9 pit stop",
       "10 rooftop premiere",
       "11 robot workbench"
-    ]
+    ],
+    "freePhotos": "Set true for arbitrary photos. The order is front, side, back, company, detail. These are storage keys only, not angle requirements. The first available image becomes the cover.",
+    "inferredViews": "Optional group of aiFront, aiSide and aiBack in photos, in addition to at least one original. Supply all three or none. Always label inferred images this way, never pass them as originals. Same total payload limit."
   },
   "discovery": {
     "openapi": "/openapi.json",

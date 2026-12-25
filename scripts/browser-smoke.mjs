@@ -161,6 +161,11 @@ async function main() {
       throw Error('expected white navigation')
     await checkPalette('.tr-nav button, .board-head button, .board-head h1')
     if (await page.$('aside nav')) throw Error('legacy nav')
+    if (await page.$('nav button:has(.lucide-sliders-horizontal)')) throw Error('duplicate search')
+    await page.type('.finder input', '工业机器人')
+    await click('细化搜索', '.examples button')
+    await waitForBodyIncludes(page, '机器人夹爪')
+    await page.keyboard.press('Escape')
     await page.click('.poster')
     await page.waitForSelector('.slide-picks')
     for (const stage of [
@@ -180,7 +185,7 @@ async function main() {
       await click(stage, '.scene-picks button')
     for (const side of ['正面', '侧面', '背面', '封面']) await click(side, '.slide-picks button')
     await click('用此模板发布')
-    await page.waitForSelector('.uploads input')
+    await page.waitForSelector('input[aria-label="添加商品图片"][multiple]')
     await checkPalette('.composer button, .composer input, .coach')
     await page.keyboard.press('Escape')
     await page.select('[aria-label="行业筛选"]', '精品咖啡')
@@ -258,13 +263,13 @@ async function main() {
       for (const tab of ['我的收藏', '洽谈室', '全球发现']) {
         await click(tab, 'nav>button')
         const summary = '.tr-nav details summary'
-        for (let i = 1; i <= 4; i++) {
+        for (let i = 1; i <= 3; i++) {
           await page.click(summary)
           await page.waitForSelector('.tr-nav details[open]')
           const ok = await page.$$eval(
             '.tr-nav details div button',
             (els) =>
-              els.length === 4 &&
+              els.length === 3 &&
               els.every((el) => {
                 const { left: l, top: t, width: w, height: h } = el.getBoundingClientRect()
                 return (
@@ -376,7 +381,7 @@ async function main() {
             'shared cards, twelve scenes and three views, upload entry, company detail & draft language',
             'focused Agent and return from reference',
             'neutral controls in search, cards, composer, dialogs and workbench',
-            '72 menu windows over three main views at six sizes',
+            '54 menu windows over three main views at six sizes',
             'in-place legacy entry points, keyboard dismissals, English invitation',
             'target deduplication, pause, restore, carry-over and persistence',
           ],

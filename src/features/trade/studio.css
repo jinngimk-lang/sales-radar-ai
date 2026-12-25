@@ -1,0 +1,426 @@
+/* Production never shows the hosting feedback control over a product card. */
+body:has(#root .trade) > vercel-live-feedback {
+  display: none !important;
+}
+.trade .board-head .examples .refine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.trade .board-head .examples .refine svg {
+  display: block;
+  color: inherit;
+}
+.trade .board-head .examples {
+  row-gap: 7px;
+}
+.trade .model-choice input:checked:before {
+  background: white;
+}
+.trade .tr-nav summary:hover,
+.trade .tr-nav details[open] summary {
+  color: var(--ink);
+}
+.trade .wb {
+  width: min(570px, 100vw);
+}
+.trade .wb .wb-title {
+  padding: 19px 24px 15px;
+}
+.trade .wb .wb-title h2 {
+  font-size: 19px;
+}
+.trade .wb .wb-tabs {
+  gap: 6px;
+  padding: 10px 20px;
+  background: white;
+}
+.trade .wb .wb-tabs button {
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  flex: 1;
+  color: var(--muted);
+}
+.trade .wb .wb-tabs button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+}
+.trade .wb .wb-content {
+  padding: 18px 24px 30px;
+}
+.trade .wb .wb-intro {
+  font-size: 14px;
+  color: var(--text);
+  margin: 14px 0;
+}
+.trade .wb-context summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  gap: 9px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.trade .wb-context summary span {
+  white-space: nowrap;
+  font-weight: 650;
+}
+.trade .wb .wb-reference {
+  min-height: 36px;
+}
+.trade .wb .wb-meta span.ready {
+  color: var(--text);
+}
+@media (min-width: 801px) and (min-height: 580px) {
+  .trade .wb {
+    margin: 16px 16px 16px auto;
+    max-height: calc(100dvh - 32px);
+    border-radius: 24px;
+    box-shadow: 0 16px 54px #14141426;
+  }
+  .trade .wb::backdrop {
+    background: #18191b40;
+    backdrop-filter: blur(1.5px);
+  }
+}
+.trade .composer .cover-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px;
+  background: #f2f3f4;
+}
+.trade .cover-preview .mock-card {
+  box-shadow: 0 8px 32px #1111;
+  width: min(360px, 54dvh, 85%);
+}
+.trade .cover-preview .mock-pic {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  white-space: normal;
+}
+.trade .mock-pic.empty-drop {
+  border: 1.5px dashed #c7c9cc;
+  background: #f7f8f9;
+}
+.trade .mock-pic.empty-drop span {
+  font-size: 13px;
+  gap: 6px;
+}
+.trade .mock-pic.empty-drop b {
+  color: var(--ink);
+  font-size: 16px;
+}
+.trade .mock-pic.empty-drop svg {
+  background: white;
+  width: 54px;
+  height: 54px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-bottom: 10px;
+}
+.trade .mock-pic.empty-drop:hover,
+.trade .add-photos:hover,
+.trade .cover-preview.over .mock-pic {
+  background: var(--hover);
+  border-color: var(--ink);
+}
+.trade .cover-preview.over .mock-card {
+  outline: 2px dashed var(--solid);
+  outline-offset: 6px;
+}
+.trade .cover-preview .mock-pic .drop-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  font-size: 11px;
+  color: white;
+  background: #181818b8;
+  border-radius: 20px;
+  padding: 4px 9px;
+}
+.trade .cover-preview .preview-switch {
+  font-size: 13px;
+  background: white;
+  padding: 8px 16px;
+}
+.trade .composer .story-info {
+  padding: 26px 30px 40px;
+}
+.trade .composer .tr-between {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.trade .composer .upload-block {
+  margin-top: 18px;
+}
+.trade .composer .upload-block h4 {
+  margin: 0;
+}
+.trade .photos-free {
+  display: flex;
+  gap: 9px;
+  margin: 10px 0;
+  align-items: flex-start;
+}
+.trade .photos-free .tile {
+  min-width: 0;
+  flex: 1;
+  max-width: 19%;
+  position: relative;
+  text-align: center;
+}
+.trade .photos-free .thumb {
+  width: 100%;
+  aspect-ratio: 1/1;
+  background: var(--surface);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.trade .photos-free img,
+.trade .view-strip img {
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.trade .photos-free .tile-remove {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: white;
+  padding: 4px;
+}
+.trade .photos-free .text-link,
+.trade .photos-free small {
+  font-size: 12px;
+  padding: 3px 0;
+  margin: auto;
+}
+.trade .add-photos {
+  padding: 14px;
+  min-height: 60px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 14px;
+  border: 1px dashed #bdc0c4;
+  background: #fafafa;
+  color: var(--ink);
+  font-size: 13px;
+}
+.trade .tile + .add-photos {
+  max-width: 19%;
+  aspect-ratio: 1;
+  flex-direction: column;
+  padding: 0;
+  font-size: 12px;
+}
+.trade .angle-block {
+  padding: 14px 16px;
+  background: #f6f7f8;
+  border-radius: 18px;
+  margin: 12px 0;
+}
+.trade .angle-block .fine,
+.trade .upload-block .fine {
+  margin: 7px 0 0;
+  line-height: 1.7;
+}
+.trade .angle-block .tr-btn.soft {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.trade .auto-opt {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 550;
+  align-items: center;
+}
+.trade .auto-opt i {
+  padding: 3px;
+  border-radius: 22px;
+  display: block;
+  width: 32px;
+  background: #babcc1;
+}
+.trade .auto-opt i:after {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  background: white;
+}
+.trade .auto-opt[aria-checked='true'] i {
+  background: var(--ink);
+}
+.trade .auto-opt[aria-checked='true'] i:after {
+  transform: translateX(13px);
+}
+.trade .view-strip {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.trade .view-strip button {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  background: white;
+  border-radius: 12px;
+  font-size: 12px;
+  padding: 8px;
+}
+.trade .view-strip img {
+  height: 65px;
+}
+.trade .view-strip button[aria-pressed='true'],
+.trade .photos-free .thumb[aria-pressed='true'] {
+  outline: 1.5px solid var(--solid);
+  outline-offset: 1px;
+}
+.trade .logo-field,
+.trade .logo-field label,
+.trade .logo-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trade .logo-field {
+  margin: 12px 0 18px;
+}
+.trade .logo-field label {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+.trade .logo-pick {
+  background: var(--surface);
+  padding: 6px 12px;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.trade .logo-pick img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.trade .logo-upload {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+.trade .logo-field label:focus-within .logo-pick {
+  outline: 2px solid var(--focus);
+}
+.trade .auto-copy {
+  margin: 18px 0 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.trade .auto-copy small,
+.trade .upload-block small {
+  color: var(--muted);
+}
+.trade .stage-view .view-mode {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  color: white;
+  background: #222b;
+  border-radius: 22px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.trade .stage-view .slide-picks {
+  max-width: 95%;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-radius: 20px;
+}
+.trade .stage-view .slide-picks button {
+  padding: 6px 9px;
+  flex-shrink: 0;
+}
+.trade .composer .mock-pic .scene {
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 780px) {
+  .trade .stage-view .view-mode {
+    right: 56px;
+  }
+  .trade .composer .cover-preview {
+    height: auto;
+    min-height: 236px;
+    gap: 6px;
+    padding: 14px;
+  }
+  .trade .composer .cover-preview .mock-card {
+    width: min(54vw, 32dvh);
+    min-width: 156px;
+  }
+  .trade .mock-pic.empty-drop span {
+    font-size: 11px;
+    padding: 8px;
+    gap: 2px;
+  }
+  .trade .mock-pic.empty-drop b {
+    font-size: 14px;
+  }
+  .trade .composer .story-info {
+    padding: 20px 16px 36px;
+  }
+  .trade .composer .photos-free {
+    gap: 6px;
+  }
+  .trade .composer .photos-free .text-link {
+    font-size: 11px;
+  }
+  .trade .wb .wb-content {
+    padding: 14px 16px 30px;
+  }
+  .trade .wb .wb-tabs {
+    padding: 9px 12px;
+  }
+  .trade .wb .wb-tabs button {
+    padding: 9px 4px;
+  }
+  .trade .composer .story-info .tr-row .tr-btn {
+    font-size: 13px;
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 380px) {
+  .trade .stage-view .slide-picks button {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .trade .composer .story-info .tr-row .tr-btn {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+}

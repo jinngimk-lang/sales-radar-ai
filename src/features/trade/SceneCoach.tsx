@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Bot } from 'lucide-react'
 import { type Role } from './planner'
 import { api } from './components'
@@ -100,7 +100,13 @@ export function SceneCoach({
   draft,
   onIdea,
   polish,
+  onBusy,
+  autoPolish,
+  consume,
 }: {
+  autoPolish: boolean
+  consume: () => void
+  onBusy: (v: boolean) => void
   draft: { title: string; description: string }
   onIdea: (stage: number, line: string) => void
   polish: (x: Suggestion) => void
@@ -132,7 +138,9 @@ export function SceneCoach({
   const [news, update] = useState<{ checked: number; available: string[]; items: Topic[] }>()
   const [choice, pick] = useState('')
   const [tick, reload] = useState(0)
+  const [newsFor, setNewsFor] = useState('')
   useEffect(() => {
+    setNewsFor('')
     update(undefined)
     pick('')
     if (!product.trim()) return
@@ -145,12 +153,16 @@ export function SceneCoach({
       )
         .then((r) => {
           if (!stop.signal.aborted) {
+            setNewsFor(product)
             update(r)
             pick(r.items[0]?.id || '')
           }
         })
         .catch(() => {
-          if (!stop.signal.aborted) update({ checked: 0, items: [], available: [] })
+          if (!stop.signal.aborted) {
+            setNewsFor(product)
+            update({ checked: 0, items: [], available: [] })
+          }
         })
     }, 650)
     return () => {
@@ -167,11 +179,39 @@ export function SceneCoach({
   const [context, save] = useState('')
   const scope = product + '|' + role + '|' + choice
   const turns = context === scope ? history : []
+  const signature = JSON.stringify([scope, draft, stage])
+  const latest = useRef({ signature, cover })
+  latest.current = { signature, cover }
+  const [tip, notice] = useState('')
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (
+      !autoPolish ||
+      autoStarted.current ||
+      busy ||
+      !cover ||
+      !product.trim() ||
+      !news ||
+      newsFor !== product
+    )
+      return
+    // Wait for the locally suggested draft and selected setting to settle.
+    const timer = setTimeout(() => {
+      if (autoStarted.current) return
+      autoStarted.current = true
+      consume()
+      void ask()
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [autoPolish, cover, newsFor, signature, news, busy])
   async function ask() {
-    if (!product.trim() || busy) return
+    if (!product.trim() || busy || !news) return
+    if (autoPolish) consume()
     const q = question.trim() || '结合商品和近期报道策划封面，润色标题与合作说明'
     alert('')
     wait(true)
+    onBusy(true)
+    notice('')
     try {
       const suggestion = await api<Suggestion>(
         'creative',
@@ -189,11 +229,17 @@ export function SceneCoach({
       )
       record([...turns, { q, answer: suggestion }].slice(-4))
       save(scope)
+      if (latest.current.signature === signature && latest.current.cover === cover) {
+        apply(suggestion.stage, suggestion.title)
+        polish(suggestion)
+        notice('已更新标题、说明和封面。可在发布文案处撤销。')
+      } else notice('草稿有新改动，已保留手写内容。')
       set('')
     } catch (e) {
       alert(problem(e))
     } finally {
       wait(false)
+      onBusy(false)
     }
   }
   return (
@@ -278,7 +324,7 @@ export function SceneCoach({
         </div>
       )}
       <div>
-        <h4>和 Agent 讨论创意</h4>
+        <h4>标题与合作说明</h4>
         {turns.map(({ q, answer }, i) => (
           <section key={i}>
             <p>{q}</p>
@@ -313,11 +359,12 @@ export function SceneCoach({
           disabled={!product.trim() || busy || !news}
           onClick={ask}
         >
-          {busy ? '策划中…' : turns.length ? '继续讨论' : '策划封面并润色'}
+          {busy ? '润色中…' : turns.length ? '继续讨论' : '找趣味点并润色'}
         </button>
+        {tip && <p role="status">{tip}</p>}
         <p className="fine">
           每次提问使用一次模型额度，提交品名、草稿、身份、偏好、图片色调与构图描述及所选报道。
-          {cover ? '图片和 Logo 留在本机，确认发布后才上传。' : '不会自动发布。'}
+          {cover ? '润色不发送原图和 Logo。' : '不会自动发布。'}
         </p>
         {err && <p role="alert">{err}</p>}
       </div>

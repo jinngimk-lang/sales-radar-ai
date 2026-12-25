@@ -241,3 +241,7 @@ The autonomous project-maintenance watch should refresh this file when a finding
 ## TAKO pilot
 - [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/python) hosts the FastAPI entry point api/radar.py. React uses the same origin. PG transactions use [psycopg 3](https://www.psycopg.org/psycopg3/docs/basic/install.html). Deployment uses the existing Neon database. Apply trade/rooms.sql and radar_api/gallery.sql once using a migration role. Retain the public-source JavaScript adapters behind /api/evidence.
 - The publisher checks seven feeds, including [BBC Sport](https://feeds.bbci.co.uk/sport/rss.xml), [BBC Business](https://feeds.bbci.co.uk/news/business/rss.xml), [NASA](https://www.nasa.gov/feed/) and Google News anime search. Only dated, allowlisted links from the past week can inform a suggestion. This is topic discovery, not a popularity ranking. News titles are references, never demand signals or endorsements.
+
+### TAKO reference image workflow
+
+The [SkillRouter API guide](https://www.skillrouter.net/console/docs) documents capabilities, referenceImage, count and gateway asset download. The Python adapter reads ai_image availability before spending quota, sends one normalized reference with a single contact-sheet request and fetches only a gateway asset by ID. No automatic retries or external asset URLs. New views are estimates. Originals and generic creative backgrounds remain usable without image access. No new external dependency or credential.

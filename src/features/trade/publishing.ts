@@ -24,6 +24,8 @@ export type Listing = {
   headline?: string
   automated?: boolean
   branded?: boolean
+  freePhotos?: boolean
+  hasViews?: boolean
   mine: boolean
   created: string
 }

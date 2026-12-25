@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from radar_api import studio
 from radar_api.agent import (
     client_id,
     config,
@@ -20,7 +21,7 @@ from radar_api.agent import (
     prompt,
     reserve,
 )
-from radar_api.gallery import SLOTS, automation, gallery
+from radar_api.gallery import SLOTS, VIEWS, automation, gallery
 from radar_api.inspiration import scan
 from radar_api.rooms import ROLES, Invalid, check, field, identifier, room
 
@@ -108,7 +109,11 @@ def dispatch(op, b, ip, authorization=""):
             item["path"] = "/app/home?card=" + item["id"]
             item["photos"] = {
                 s: "/api/trade/photo?id=" + item["id"] + "&slot=" + s
-                for s in item["slots"]
+                for s in [
+                    *item["slots"],
+                    *(VIEWS if item.get("hasViews") else []),
+                    *(["logo"] if item.get("branded") else []),
+                ]
             }
         return reply(
             {**data, "agent": "/tako-agent.json", "examples": "/examples.json"}
@@ -147,6 +152,20 @@ def dispatch(op, b, ip, authorization=""):
             )
     if not limit(ip, "search", 100):
         return error("请求频繁，请稍后再试", 429)
+    if op in ("image-options", "views"):
+        if not limit(ip, "image", 12):
+            return error("请求过于频繁", 429)
+        secret = studio.key()
+        if op == "image-options":
+            studio.options(secret)
+            return reply({"enabled": True})
+        check(b.get("consent") is True, "请确认本次使用一张生图额度")
+        src = studio.reference(b.get("photo"))
+        settings = studio.options(secret)
+        with connect() as db:
+            if not reserve(db, client_id(ip)):
+                return error("今日 Agent 额度已用完，可用原图发布", 429)
+        return reply(studio.render(src, settings, secret))
     if op == "inspiration":
         return reply(scan(b.get("term")))
     if op in ("agent", "plan", "creative"):
@@ -225,7 +244,11 @@ async def radar(request: Request, path: str):
             and request.headers.get("content-type", "").startswith("application/json")
             and op != "photo"
         ):
-            cap = 3700000 if op in ("gallery", "automation") else 32768
+            cap = (
+                3700000
+                if op in ("gallery", "automation")
+                else (710000 if op == "views" else 32768)
+            )
             raw = await request.body()
             if len(raw) > cap:
                 return error("内容过大，请缩小图片", 413)

@@ -43,6 +43,7 @@ import { PublicAccounts, Introduce } from './TradeDialogs'
 import { accountsFor, isTimely as upcoming } from './connections'
 import './trade.css'
 import './tako.css'
+import './studio.css'
 
 type Saved = { a: Account; p: Plan }
 const examples = ['咖啡生豆', '光伏组件', '工业机器人']
@@ -50,7 +51,6 @@ const tools = [
   ['command', Bot],
   ['targets', Target],
   ['market', ScanLine],
-  ['routes', SlidersHorizontal],
 ] as const
 const platforms: Record<string, string> = {
   LinkedIn: 'linkedin.com/company',
@@ -108,7 +108,16 @@ const inRegion: Record<string, string[]> = {
   南美: '哥伦比亚 巴西 阿根廷 智利 秘鲁 玻利维亚 巴拉圭 乌拉圭 厄瓜多尔 委内瑞拉 圭亚那 苏里南'.split(
     ' ',
   ),
-  大洋洲: ['澳大利亚', '新西兰', '斐济', '萨摩亚', '汤加', '所罗门群岛', '巴布亚新几内亚', '瓦努阿图'],
+  大洋洲: [
+    '澳大利亚',
+    '新西兰',
+    '斐济',
+    '萨摩亚',
+    '汤加',
+    '所罗门群岛',
+    '巴布亚新几内亚',
+    '瓦努阿图',
+  ],
   非洲: '阿尔及利亚 埃及 尼日利亚 塞内加尔 莫桑比克 摩洛哥 南非 苏丹 南苏丹 利比亚 贝宁 多哥 几内亚 几内亚比绍 毛里塔尼亚 马里 布基纳法索 马达加斯加 塞拉利昂 乍得 卢旺达 布隆迪 吉布提 厄立特里亚 赞比亚 加纳 刚果（金） 刚果（布） 乌干达 安哥拉 坦桑尼亚 博茨瓦纳 加蓬 肯尼亚 中非共和国 尼日尔 突尼斯 喀麦隆 埃塞俄比亚 利比里亚 索马里 科特迪瓦 津巴布韦 马拉维 冈比亚 莱索托 纳米比亚 科摩罗 毛里求斯'.split(
     ' ',
   ),
@@ -141,7 +150,9 @@ export function TradeHome() {
       ? 'rooms'
       : 'discover',
   )
-  const [english, setEnglish] = useState(() => new URLSearchParams(location.search).get('lang') === 'en')
+  const [english, setEnglish] = useState(
+    () => new URLSearchParams(location.search).get('lang') === 'en',
+  )
   const [draft, setDraft] = useState(entry.get('product')?.slice(0, 100) || '')
   const [region, setRegion] = useState(() => read<string>('region', ''))
   const [p, setPlan] = useState(() => plan(examples[0], 'seller'))
@@ -155,9 +166,8 @@ export function TradeHome() {
   const [country, setCountry] = useState('')
   const [platform, setPlatform] = useState('')
   const [side, setSide] = useState('')
-  const [keyword, setKeyword] = useState(() =>
-    draft.trim() ? plan(draft, 'seller').term : 'green coffee',
-  )
+  const [keyword, setKeyword] = useState(() => (draft.trim() ? plan(draft, 'seller').term : ''))
+  const [routeRegion, setRouteRegion] = useState(region)
   const [angle, setAngle] = useState('')
   const [network, setNetwork] = useState('')
   const [dialog, show] = useState(first === 'routes' ? 'routes' : '')
@@ -327,11 +337,12 @@ export function TradeHome() {
       try {
         if (!planned.current.has(key)) {
           const base = next
-          const pending = api<{ plan: { term: string; routes: RouteIdea[] } | null; model: string }>(
-            'plan',
-            { term: next.product, role },
-            AbortSignal.timeout(78000),
-          ).then((result) => (result.plan ? extendPlan(base, result.plan, result.model) : base))
+          const pending = api<{
+            plan: { term: string; routes: RouteIdea[] } | null
+            model: string
+          }>('plan', { term: next.product, role }, AbortSignal.timeout(78000)).then((result) =>
+            result.plan ? extendPlan(base, result.plan, result.model) : base,
+          )
           if (planned.current.size >= 20) planned.current.delete([...planned.current.keys()][0])
           planned.current.set(key, pending)
         }
@@ -428,7 +439,8 @@ export function TradeHome() {
                 new URL(a.url).hostname.split('.').slice(-2).join('.') ===
                   platforms[s.platform].split('/')[0]),
           )
-          status = (items.length ? items.length + ' 条' : '无匹配') + (data.partial ? '（部分）' : '')
+          status =
+            (items.length ? items.length + ' 条' : '无匹配') + (data.partial ? '（部分）' : '')
         } catch {
           status = '暂不可用'
         }
@@ -460,6 +472,7 @@ export function TradeHome() {
   const profiles = accountsFor(items)
   const reset = () => {
     setPaneContext(p)
+    setRouteRegion(scope)
     setNetwork(selectedPlatform)
     setKeyword(p.term)
     setAngle(activeRoute)
@@ -470,7 +483,9 @@ export function TradeHome() {
     show('')
   }
   const current =
-    paneContext || focusLead?.p || (draft.trim() && draft.trim() !== p.product ? plan(draft, p.role) : p)
+    paneContext ||
+    focusLead?.p ||
+    (draft.trim() && draft.trim() !== p.product ? plan(draft, p.role) : p)
   function openTool(name: ToolName | 'routes', lead?: Saved) {
     if (toolsMenu.current?.open) {
       toolsMenu.current.open = false
@@ -479,7 +494,8 @@ export function TradeHome() {
     setFocusLead(lead)
     if (lead) setPaneContext(undefined)
     if (name === 'routes') {
-      setKeyword(current.term)
+      setRouteRegion(region)
+      setKeyword(sample && !draft.trim() ? '' : current.term)
       setAngle(current === p ? activeRoute : '')
       setNetwork(selectedPlatform)
       show('routes')
@@ -504,7 +520,11 @@ export function TradeHome() {
             ) : (
               <nav>
                 {tabs.map(([k, t]) => (
-                  <button key={k} aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
+                  <button
+                    key={k}
+                    aria-current={page === k ? 'page' : undefined}
+                    onClick={() => go(k)}
+                  >
                     {t}
                   </button>
                 ))}
@@ -517,7 +537,7 @@ export function TradeHome() {
                     {tools.map(([name, Icon]) => (
                       <button key={name} type="button" onClick={() => openTool(name)}>
                         <Icon />
-                        {name === 'routes' ? '高级搜索' : toolNames[name]}
+                        {toolNames[name]}
                       </button>
                     ))}
                   </div>
@@ -647,6 +667,12 @@ export function TradeHome() {
                 </button>
               </form>
               <div className="examples">
+                {sample && (
+                  <button className="refine" onClick={() => openTool('routes')}>
+                    <SlidersHorizontal size={14} />
+                    细化搜索
+                  </button>
+                )}
                 {examples.map((s) => (
                   <button key={s} onClick={() => search(s, p.role)}>
                     {s}
@@ -760,7 +786,7 @@ export function TradeHome() {
                       )}
                       <button className="tr-btn soft" onClick={reset}>
                         <Network />
-                        行业路径 <span>{p.routes.length}</span>
+                        细化搜索 <span>{p.routes.length}</span>
                       </button>
                     </div>
                   ) : (
@@ -813,8 +839,8 @@ export function TradeHome() {
                   <details className="source-breakdown">
                     <summary>
                       {loading ? '检索中' : '来源明细'} ·{' '}
-                      {sources.filter((s) => s.status !== '检索中').length} / {sources.length} 个渠道 ·{' '}
-                      {profiles.length} 个可核对账号
+                      {sources.filter((s) => s.status !== '检索中').length} / {sources.length}{' '}
+                      个渠道 · {profiles.length} 个可核对账号
                     </summary>
                     <div className="progress">
                       {loading ? <LoaderCircle className="spinning" /> : <Globe2 />}
@@ -848,9 +874,6 @@ export function TradeHome() {
                         aria-label="刷新来源"
                       >
                         <RefreshCw size={14} />
-                      </button>
-                      <button onClick={reset} className="text-link">
-                        调整检索
                       </button>
                     </div>
                     <p className="fine">
@@ -887,7 +910,12 @@ export function TradeHome() {
                     ))}
                   </div>
                   <div className="selectors">
-                    <Select label="卡片" value={layout} set={setLayout} items={['紧凑列表', '对照表']} />
+                    <Select
+                      label="卡片"
+                      value={layout}
+                      set={setLayout}
+                      items={['紧凑列表', '对照表']}
+                    />
                     <Select
                       label="综合排序"
                       value={order}
@@ -1002,7 +1030,9 @@ export function TradeHome() {
                         </h3>
                         <p>可以尝试产品英文名、上下游用途或指定平台。没有证据的企业不会列出。</p>
                         {model && !useModel && (
-                          <p>也可在搜索框下开启 AI 扩展，重新匹配行业和英文关键词。可能消耗模型额度。</p>
+                          <p>
+                            也可在搜索框下开启 AI 扩展，重新匹配行业和英文关键词。可能消耗模型额度。
+                          </p>
                         )}
                         <button className="tr-btn" onClick={reset}>
                           <Workflow />
@@ -1077,26 +1107,31 @@ export function TradeHome() {
         />
       )}
       {dialog === 'routes' && (
-        <Dialog title={current.product + ' · 高级搜索'} close={close}>
+        <Dialog
+          title={(sample && !draft.trim() ? '' : current.product + ' · ') + '细化搜索'}
+          close={close}
+        >
           <p className="muted">
-            选择行业路径，或直接调整下方关键词和平台。先核实{current.check}，再选择方向细查。
+            选择一个方向重新检索，也可以单独指定平台。
+            {!(sample && !draft.trim()) && <>先核实{current.check}。</>}
           </p>
-          {current.routes.map((t) => (
-            <button
-              key={t.label}
-              className="path-row"
-              aria-pressed={angle === t.label}
-              onClick={() => setAngle(angle === t.label ? '' : t.label)}
-            >
-              <Network />
-              <div>
-                <b>{t.label}</b>
-                <p>{t.why}</p>
-              </div>
-              {angle === t.label && <Check />}
-            </button>
-          ))}
-          {related(current).length > 0 && (
+          {!(sample && !draft.trim()) &&
+            current.routes.map((t) => (
+              <button
+                key={t.label}
+                className="path-row"
+                aria-pressed={angle === t.label}
+                onClick={() => setAngle(angle === t.label ? '' : t.label)}
+              >
+                <Network />
+                <div>
+                  <b>{t.label}</b>
+                  <p>{t.why}</p>
+                </div>
+                {angle === t.label && <Check />}
+              </button>
+            ))}
+          {!(sample && !draft.trim()) && related(current).length > 0 && (
             <section>
               <h4>沿配套产品继续找</h4>
               <div className="tr-row">
@@ -1109,20 +1144,38 @@ export function TradeHome() {
             </section>
           )}
           <section>
-            <h4>检索公开账号和公告</h4>
+            <h4>检索条件</h4>
             <label>
               产品关键词
-              <input maxLength={100} value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+              <input
+                maxLength={100}
+                value={keyword}
+                onChange={(e) => {
+                  setKeyword(e.target.value)
+                  setAngle('')
+                }}
+              />
             </label>
             <div className="tr-row">
-              <Select label="全球" value={region} set={setRegion} items={Object.keys(regionNames)} />
-              <Select label="所有平台" value={network} set={setNetwork} items={Object.keys(platforms)} />
+              <Select
+                label="全球"
+                value={routeRegion}
+                set={setRouteRegion}
+                items={Object.keys(regionNames)}
+              />
+              <Select
+                label="所有平台"
+                value={network}
+                set={setNetwork}
+                items={Object.keys(platforms)}
+              />
               <button
                 className="tr-btn blue"
                 disabled={!keyword.trim()}
                 onClick={() =>
                   search(current.product, current.role, {
                     phrase: keyword,
+                    region: routeRegion,
                     network,
                     route: current.routes.find((x) => x.label === angle),
                   })
@@ -1138,7 +1191,7 @@ export function TradeHome() {
                 { ...current, term: keyword },
                 current.routes.find((x) => x.label === angle),
               )}{' '}
-              {regionNames[region]} {network ? 'site:' + platforms[network] : ''}
+              {regionNames[routeRegion]} {network ? 'site:' + platforms[network] : ''}
             </p>
             <p className="fine">
               更换产品关键词后按新产品重新规划。指定行业或平台时检索公开网页和已收录企业，综合查询另查公告和历史合同。

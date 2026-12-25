@@ -4,7 +4,6 @@ import {
   X,
   Plus,
   ScanLine,
-  Search,
   Target,
   Settings2,
   Check,
@@ -221,12 +220,14 @@ export function Workbench(props: Props) {
   const role = roleFor(goal)
   const chosen = product.trim()
   const current = chosen === context.product && role === context.role ? context : plan(chosen, role)
-  const refs = source
-    ? [asAccount(source)]
-    : (current === context && area === region
-        ? props.evidence
-        : shortlist(current).filter((a) => props.inArea(a, area))
-      ).slice(0, 5)
+  const refs = !chosen
+    ? []
+    : source
+      ? [asAccount(source)]
+      : (current === context && area === region
+          ? props.evidence
+          : shortlist(current).filter((a) => props.inArea(a, area))
+        ).slice(0, 5)
   const key = JSON.stringify([
     chosen,
     goal,
@@ -260,7 +261,7 @@ export function Workbench(props: Props) {
     }
     const dialog = ref.current!
     if (!prev.current) {
-      setProduct(props.sample && tool !== 'command' ? '' : context.product)
+      setProduct(props.sample ? '' : context.product)
       setArea(region)
       setGoal(purposes[context.role])
       setName('')
@@ -523,17 +524,6 @@ export function Workbench(props: Props) {
       </div>
     </details>
   )
-  const searchButton = (
-    <button
-      type="button"
-      className="tr-btn"
-      disabled={!chosen || !!busy}
-      onClick={() => props.search(chosen, role, area)}
-    >
-      <Search />
-      查找相关企业
-    </button>
-  )
   return (
     <dialog
       className="wb"
@@ -548,14 +538,14 @@ export function Workbench(props: Props) {
         <div className="wb-title">
           <div>
             <Icon />
-            <h2>{toolNames[tool]}</h2>
+            <h2>{tool === 'account' ? '工作区设置' : '研究工作台'}</h2>
           </div>
           <button onClick={close} aria-label="关闭工作区">
             <X size={20} />
           </button>
         </div>
         {tool !== 'account' && (
-          <div className="wb-tabs">
+          <div className="wb-tabs" aria-label="研究工具">
             {(['command', 'targets', 'market'] as const).map((k) => (
               <button
                 key={k}
@@ -586,16 +576,28 @@ export function Workbench(props: Props) {
                   查看设置
                 </button>
               </div>
-              {fields}
-              {props.sample && chosen === context.product && (
-                <p className="fine">当前为首页示例，可以替换成你的产品。</p>
+              <p className="wb-intro">对照来源排跟进顺序、分析用途或起草联络信。</p>
+              {!props.sample ? (
+                <details className="wb-context">
+                  <summary>
+                    {chosen || '填写产品'} · {goals[goal]} · {area || '全球'}
+                    <span>调整</span>
+                  </summary>
+                  {fields}
+                </details>
+              ) : (
+                fields
               )}
               <div className="wb-block">
                 <h3>
                   {roles[role]} · {refs.length ? '本轮参考资料 · ' + refs.length : '暂无相关资料'}
                 </h3>
                 {!refs.length && (
-                  <p>可先查找相关企业，也可直接询问行业方向。没有来源时只作建议。</p>
+                  <p>
+                    {chosen
+                      ? '没有公开依据时，只提供研究建议。'
+                      : '填写产品，或在首页搜索后带着结果来提问。'}
+                  </p>
                 )}
                 {refs.map((a, i) => (
                   <button
@@ -663,7 +665,7 @@ export function Workbench(props: Props) {
                   onChange={(e) => setMessage(e.target.value)}
                 />
                 <div className="wb-buttons">
-                  {searchButton}
+                  <span className="fine">提交一次，使用一次模型额度</span>
                   <button
                     className="tr-btn blue"
                     disabled={!chosen || !model || !message.trim() || !!busy}
@@ -682,14 +684,14 @@ export function Workbench(props: Props) {
                   </button>
                 </div>
                 <p className="fine">
-                  提问会使用模型额度，提交产品、角色、地区、公开摘要和本轮对话。不会读取洽谈消息或自动发送邮件。
+                  提交产品、角色、地区、公开摘要和本轮对话。不会读取洽谈消息或自动发送邮件。
                 </p>
               </form>
             </>
           )}
           {tool === 'targets' && (
             <>
-              <h3>新建商业目标</h3>
+              <p className="wb-intro">把常用的产品、地区和目标存下来，后续可直接复用。</p>
               <label>
                 目标名称
                 <input
@@ -752,7 +754,7 @@ export function Workbench(props: Props) {
                             )
                           }
                         >
-                          查找相关企业
+                          用此目标搜索
                         </button>
                         <button
                           className="tr-btn soft"
@@ -775,7 +777,7 @@ export function Workbench(props: Props) {
               {fields}
               {criteria}
               <div className="wb-buttons">
-                {searchButton}
+                <p className="fine">追踪公开报道中的市场变化</p>
                 <button className="tr-btn blue" onClick={scan} disabled={!chosen || !!busy}>
                   <ScanLine />
                   {busy === 'market' ? '正在扫描' : '扫描市场'}
@@ -785,7 +787,7 @@ export function Workbench(props: Props) {
               {report === undefined ? (
                 <p>按产品和条件检索公开网页，核对市场变化和出处。</p>
               ) : !report.length ? (
-                <p>没有足够相关的公开网页。试试行业词或查找相关企业。</p>
+                <p>暂未找到匹配的变化。可扩大地区范围，或更换关注信号。</p>
               ) : (
                 <>
                   <label>
@@ -832,7 +834,6 @@ export function Workbench(props: Props) {
           )}
           {tool === 'account' && (
             <>
-              <h3>工作区设置</h3>
               <Delegation />
               <div className="wb-block">
                 <h4>Agent 与行业规划</h4>

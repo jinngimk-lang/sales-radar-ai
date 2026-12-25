@@ -14,10 +14,11 @@ import {
 } from 'lucide-react'
 import { CopyButton, DetailBody, read, write } from './components'
 import { plan, type Plan, type Role, roles } from './planner'
-import { pictures, slots, type Slot, type Listing, gallery, resize, problem } from './publishing'
+import { draftFor, faces, faceTitles, setting, renderViews, viewNote } from './studio'
+import { pictures, slots, type Listing, gallery, resize, problem } from './publishing'
 import './gallery.css'
 
-import { art, editorials, sample, cardSlug, type Pair, type Story } from './editorials'
+import { art, editorials, cardSlug, type Pair, type Story } from './editorials'
 import { stages, SceneCoach, localPick, lines } from './SceneCoach'
 const industries = [
   '精品咖啡',
@@ -39,12 +40,15 @@ function cardLink(item: Story, stage: number) {
   return url.href
 }
 function story(post: Listing): Story {
-  const slides = post.slots.map((s): [string, string] => [
-    pictures[s],
+  const slides = post.slots.map((s, i): [string, string] => [
+    post.freePhotos ? '原图 ' + (i + 1) : pictures[s],
     '/api/trade/photo?id=' + post.id + '&slot=' + s,
   ])
   return {
     id: post.id,
+    views: post.hasViews
+      ? faces.map((slot) => '/api/trade/photo?id=' + post.id + '&slot=' + slot)
+      : undefined,
     logo: post.branded ? '/api/trade/photo?id=' + post.id + '&slot=logo' : undefined,
     post,
     title: post.title,
@@ -141,11 +145,24 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
   const [slide, set] = useState(0)
   const [large, zoom] = useState(false)
   const start = useRef<[number, number]>()
-  const extra = item.slides || []
+  const [showStage, toggle] = useState(false)
+  const extra = [
+    ...(item.slides || []),
+    ...(item.views || []).map((src, i): [string, string] => [faceTitles[i], src]),
+  ]
   const hasCover = stage >= 0 || !extra.length || !!item.logo
   const images = hasCover
     ? [[stage < 0 && item.logo ? '品牌封面' : '场景示意', item.cover], ...extra]
     : extra
+  const offset = slide - (hasCover ? 1 : 0)
+  const ai = !!item.views && offset >= (item.slides?.length || 0)
+  const alternate = offset >= 0 && !!item.post?.freePhotos
+  const alternateStage = setting(
+    item.product,
+    item.post?.role || 'seller',
+    stage,
+    ai ? offset - (item.slides?.length || 0) : offset,
+  )
   const move = (dir: number) => {
     zoom(false)
     set((i) => Math.max(0, Math.min(i + dir, images.length - 1)))
@@ -182,7 +199,9 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
         onClick={() => zoom(!large)}
         aria-label={large ? '还原图片' : '放大图片'}
       >
-        {slide === 0 && (stage >= 0 || item.logo) ? (
+        {alternate && showStage ? (
+          <Stage src={images[slide][1]} index={alternateStage} size={item.scale} logo={item.logo} />
+        ) : slide === 0 && (stage >= 0 || item.logo) ? (
           <Stage
             src={item.cover}
             index={stage}
@@ -195,8 +214,22 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
         )}
       </button>
       <span className="slide-count">
+        {ai && 'AI 推测 · '}
         {images[slide][0]} {images.length > 1 && slide + 1 + ' / ' + images.length}
       </span>
+      {alternate && (
+        <button
+          type="button"
+          className="view-mode"
+          aria-pressed={showStage}
+          onClick={() => {
+            toggle(!showStage)
+            zoom(false)
+          }}
+        >
+          {showStage ? (ai ? '查看 AI 视图' : '查看原图') : '趣味场景'}
+        </button>
+      )}
       {slide > 0 && (
         <button aria-label="上一张" className="slide-prev" onClick={() => move(-1)}>
           <ChevronLeft />
@@ -211,14 +244,18 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
         <div className="slide-picks">
           {images.map(([name], i) => (
             <button
-              key={name}
+              key={i}
               aria-pressed={i === slide}
               onClick={() => {
                 set(i)
                 zoom(false)
               }}
             >
-              {i === 0 && hasCover ? '封面' : name}
+              {i === 0 && hasCover
+                ? '封面'
+                : item.views && i >= images.length - 3
+                  ? 'AI ' + name
+                  : name}
             </button>
           ))}
         </div>
@@ -627,6 +664,7 @@ export function Gallery(props: Props) {
                 <p className="fine">
                   身份与产品信息由发布者填写，请先核验。
                   {stage >= 0 ? '封面为合成场景，切图可查看上传原图。' : ''}
+                  {item.views && viewNote}
                 </p>
                 {item.post.mine ? (
                   <button
@@ -784,7 +822,35 @@ function Composer({
   close: () => void
   done: () => void
 }) {
-  const [photos, set] = useState<Partial<Record<Slot, string>>>({})
+  const [images, setImages] = useState<string[]>([])
+  const [views, setViews] = useState<string[]>([])
+  const [polishing, setPolishing] = useState(false)
+  const [making, make] = useState(false)
+  const [imageError, imageWarn] = useState('')
+  const [autoPolish, setAutoPolish] = useState(false)
+  const [autoViews, setAutoViews] = useState(false)
+  const [include, includeViews] = useState(true)
+  const [frame, setFrame] = useState(0)
+  const [illustrate, showScene] = useState(true)
+  const [dragging, drag] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const lastDraft = useRef({ title: '', description: '' })
+  const [undo, setUndo] = useState<{
+    title: string
+    description: string
+    stage: number
+    headline: string
+  }>()
+  const changing = useRef(false)
+  const used = useRef(new Map<string, string[]>())
+  const chosenViews = include ? views : []
+  const photos = Object.fromEntries([
+    ...images.map((src, i) => [slots[i], src]),
+    ...chosenViews.map((src, i) => [faces[i], src]),
+  ])
+  const coverData = images[0]
+  const shown = [...images, ...views][frame] || coverData
+  const isView = frame >= images.length && !!shown
   const [stage, choose] = useState(initial)
   const [size, scale] = useState(36)
   const [logo, setLogo] = useState('')
@@ -795,14 +861,18 @@ function Composer({
   const [review, preview] = useState<Listing>()
   const [as, setRole] = useState(role)
   const [title, rename] = useState('')
-  const cover = slots.find((s) => photos[s])
+
+  const variant =
+    frame === 0 && !isView
+      ? stage
+      : setting(product, as, stage, isView ? frame - images.length : frame)
   const [description, describe] = useState('')
   const [headline, caption] = useState('')
   const [predictions, predict] = useState<string[]>([])
   const [scanning, scan] = useState(false)
   const [visualError, failure] = useState(false)
   const [autoLabel, markAuto] = useState(true)
-  const coverData = cover && cover !== 'company' ? photos[cover] : undefined
+
   const inferred = useRef('')
   useEffect(() => {
     let live = true
@@ -815,9 +885,9 @@ function Composer({
         .then((options) => {
           if (!live) return
           predict(options)
-          const previous = inferred.current
-          inferred.current = options[0] || ''
-          setProduct((current) => (!current || current === previous ? options[0] || '' : current))
+          // A side photo can be ambiguous. Keep a named listing when the cover changes.
+          setProduct((current) => current || options[0] || '')
+          if (!product) inferred.current = options[0] || ''
         })
         .catch(() => {
           if (live) failure(true)
@@ -836,21 +906,103 @@ function Composer({
       if (autoLabel) caption('')
     }
   }, [product, as, manual, coverData])
-  async function upload(s: Slot, file: File) {
+  const fresh = draftFor(product, as, stage)
+  useEffect(() => {
+    if (review || !coverData) return
+    const old = lastDraft.current
+    lastDraft.current = fresh
+    rename((value) => (!value || value === old.title ? fresh.title : value))
+    describe((value) => (!value || value === old.description ? fresh.description : value))
+  }, [fresh.title, fresh.description, coverData])
+  async function generate(src: string) {
+    if (!src || changing.current) return
+    const cached = used.current.get(src)
+    if (cached) {
+      setViews(cached)
+      includeViews(true)
+      return
+    }
+    changing.current = true
+    make(true)
+    imageWarn('')
+    try {
+      const result = await renderViews(src)
+      used.current.set(src, result)
+      setViews(result)
+      includeViews(true)
+      setFrame(0)
+      showScene(true)
+    } catch (e) {
+      imageWarn(problem(e))
+    } finally {
+      make(false)
+      changing.current = false
+    }
+  }
+  function arrange(next: string[]) {
+    if (busy || making) return
+    if (next[0] !== images[0]) {
+      setViews(used.current.get(next[0]) || [])
+      imageWarn('')
+      includeViews(true)
+      if (!next.length) {
+        setUndo(undefined)
+        setProduct((v) => (v === inferred.current ? '' : v))
+        rename((v) => (v === lastDraft.current.title ? '' : v))
+        describe((v) => (v === lastDraft.current.description ? '' : v))
+      }
+    }
+    setImages(next)
+    setFrame(0)
+    showScene(true)
+    alert('')
+  }
+  async function upload(files: File[]) {
+    if (!files.length || busy || making || review || changing.current) return
+    changing.current = true
     wait(true)
     alert('')
-    try {
-      const data = await resize(file)
-      set((x) => ({ ...x, [s]: data }))
-    } catch (e) {
-      alert(problem(e))
-    } finally {
-      wait(false)
+    const next = [...images]
+    const errors = new Set<string>()
+    for (const file of files.slice(0, 12)) {
+      if (next.length >= 5) {
+        errors.add('最多上传 5 张图片')
+        break
+      }
+      try {
+        const src = await resize(file)
+        if (next.includes(src)) {
+          errors.add('相同图片已跳过')
+          continue
+        }
+        next.push(src)
+      } catch (e) {
+        errors.add(problem(e))
+      }
     }
+    if (next.length !== images.length) arrange(next)
+    alert([...errors].join(' · '))
+    changing.current = false
+    wait(false)
+    if (!images.length && next.length && autoViews) {
+      setAutoViews(false)
+      void generate(next[0])
+    }
+  }
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault()
+    drag(false)
+    void upload(Array.from(e.dataTransfer.files))
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!cover) return alert('请至少添加一张图片')
+    if (!coverData) {
+      picker.current?.click()
+      return alert('请至少添加一张图片')
+    }
+    if (making || polishing) return
+    if (JSON.stringify({ ...photos, logo }).length > 3630000)
+      return alert('图片总量过大，请减少一张图片或取消附加 AI 视图')
     if (busy) return
     alert('')
     const form = Object.fromEntries(new FormData(e.currentTarget))
@@ -861,7 +1013,9 @@ function Composer({
       headline: stage >= 0 ? headline : '',
       stage,
       scale: size,
-      slots: slots.filter((s) => !!photos[s]),
+      slots: slots.slice(0, images.length),
+      freePhotos: true,
+      hasViews: !!chosenViews.length,
     } as Listing)
   }
   async function post() {
@@ -883,8 +1037,11 @@ function Composer({
   }
   function cancel() {
     if (busy) return
+    if ((making || polishing) && !confirm('正在生成，关闭后可能仍会扣除额度。确认放弃草稿？'))
+      return
+    if (making || polishing) return close()
     if (review) return preview(undefined)
-    if ((!cover && !title) || confirm('关闭后本次草稿将丢失，继续关闭？')) close()
+    if ((!coverData && !title) || confirm('关闭后本次草稿将丢失，继续关闭？')) close()
   }
   return (
     <Sheet title="发布供需" close={cancel} kind="composer">
@@ -893,50 +1050,92 @@ function Composer({
           item={{
             ...story(review),
             logo,
-            cover: photos[cover!]!,
-            slides: review.slots.map((s) => [pictures[s], photos[s]!]),
+            cover: coverData,
+            views: chosenViews.length ? chosenViews : undefined,
+            slides: images.map((src, i) => ['原图 ' + (i + 1), src]),
           }}
           stage={review.stage}
         />
       ) : (
-        <div className="cover-preview">
+        <div
+          className={'cover-preview' + (dragging ? ' over' : '')}
+          onDragOver={(e) => {
+            e.preventDefault()
+            drag(true)
+          }}
+          onDragLeave={(e) => {
+            if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+              drag(false)
+          }}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            multiple
+            aria-label="添加商品图片"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const files = Array.from(e.target.files || [])
+              e.target.value = ''
+              void upload(files)
+            }}
+          />
           <div className="mock-card">
-            <div className="mock-pic">
-              {cover ? (
+            <button
+              className={'mock-pic' + (!shown ? ' empty-drop' : '')}
+              type="button"
+              aria-label="点击或拖拽上传图片"
+              disabled={busy || making}
+              onClick={() => picker.current?.click()}
+            >
+              {shown ? (
                 <Stage
-                  src={photos[cover]!}
-                  index={stage}
+                  src={shown}
+                  index={illustrate ? variant : -1}
                   size={size}
-                  logo={logo}
-                  headline={headline}
-                />
-              ) : stage >= 0 ? (
-                <Stage
-                  src={sample.cover}
-                  index={stage}
-                  size={size}
-                  logo={logo || 'orbit'}
-                  headline={headline}
+                  logo={illustrate ? logo : undefined}
+                  headline={illustrate && frame === 0 ? headline : ''}
                 />
               ) : (
                 <span>
-                  <Camera />
-                  上传图片后实时预览
+                  <Camera size={28} />
+                  <b>{dragging ? '松开即可添加' : '点击或拖拽上传'}</b>一张图就能开始，也可多选
                 </span>
               )}
-            </div>
+              {shown && (
+                <small className="drop-badge">
+                  {dragging
+                    ? '松开添加'
+                    : isView
+                      ? 'AI 推测 · ' + faceTitles[frame - images.length]
+                      : '原图 ' + (frame + 1)}
+                </small>
+              )}
+            </button>
             <strong>{title || '你的标题将显示在这里'}</strong>
             <small>
-              {labels[as]} · {!cover && stage >= 0 ? '示例包装，仅预览' : '封面预览'}
+              {labels[as]} · {shown && illustrate && variant >= 0 ? stages[variant] : '封面预览'}
             </small>
           </div>
+          {!!shown && variant >= 0 && (
+            <button
+              type="button"
+              className="tr-btn preview-switch"
+              onClick={() => showScene(!illustrate)}
+            >
+              {illustrate ? (isView ? '查看 AI 视图' : '查看原图') : '查看趣味场景'}
+            </button>
+          )}
         </div>
       )}
       <div className="story-info">
         <h2>{review ? '确认公开内容' : '发布供需'}</h2>
         {review && (
           <>
-            <h3>{title}</h3>
+            <h3>{review.title}</h3>
+            {review.hasViews && <p className="fine">{viewNote}</p>}
             <p>
               {labels[as]} · {review.product} · {review.byline}
             </p>
@@ -962,7 +1161,7 @@ function Composer({
                 key={r}
                 onClick={() => {
                   setRole(r)
-                  if (!manual && cover && cover !== 'company') choose(localPick(product, r))
+                  if (!manual && coverData) choose(localPick(product, r))
                 }}
                 className={'tr-btn ' + (r === as ? 'blue' : '')}
               >
@@ -970,68 +1169,188 @@ function Composer({
               </button>
             ))}
           </div>
-          <h4>选择商品或公司照片</h4>
-          <div className="uploads">
-            {slots.map((s) => (
-              <div key={s}>
-                <label>
-                  {photos[s] ? <img src={photos[s]} alt={pictures[s]} /> : <Plus />}
-                  <input
-                    type="file"
-                    disabled={busy}
-                    aria-label={'上传' + pictures[s]}
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0]
-                      if (f) void upload(s, f)
-                      e.target.value = ''
+          <div className="upload-block" onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
+            <div className="tr-between">
+              <h4>商品或作品图片</h4>
+              <small>{images.length} / 5</small>
+            </div>
+            <div className="photos-free">
+              {images.map((src, i) => (
+                <div className="tile" key={i}>
+                  <button
+                    className="thumb"
+                    type="button"
+                    aria-label={'查看原图 ' + (i + 1)}
+                    aria-pressed={frame === i}
+                    onClick={() => {
+                      setFrame(i)
+                      showScene(false)
                     }}
-                  />
-                  {pictures[s]}
-                </label>
-                {photos[s] && (
+                  >
+                    <img src={src} alt={'原图 ' + (i + 1)} />
+                  </button>
                   <button
                     type="button"
-                    aria-label={'移除' + pictures[s]}
-                    onClick={() => set({ ...photos, [s]: undefined })}
+                    className="tile-remove"
+                    disabled={busy || making}
+                    aria-label={'移除原图 ' + (i + 1)}
+                    onClick={() => arrange(images.filter((_, j) => i !== j))}
                   >
-                    <X size={13} />
+                    <X size={14} />
                   </button>
-                )}
-              </div>
-            ))}
+                  {i === 0 ? (
+                    <small>首图</small>
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-link"
+                      disabled={busy || making}
+                      onClick={() => arrange([src, ...images.filter((_, j) => j !== i)])}
+                    >
+                      设为首图
+                    </button>
+                  )}
+                </div>
+              ))}
+              {images.length < 5 && (
+                <button
+                  type="button"
+                  className="add-photos"
+                  disabled={busy || making}
+                  onClick={() => picker.current?.click()}
+                >
+                  <Plus size={19} />
+                  {busy ? '处理中…' : images.length ? '添加' : '选择图片或拖到这里'}
+                </button>
+              )}
+            </div>
+            <p className="fine">
+              任意角度，首图用于识别和封面。支持 JPG、PNG、WebP，每张最多 12 MB。
+            </p>
+            {error && !review && <p role="alert">{error}</p>}
           </div>
-          <p className="fine">
-            第一张图用作封面。上传透明背景商品图可自然融入场景，普通照片也可直接展示。每张不超过 12
-            MB。
-          </p>
-          <label>
-            品牌 Logo（可选）
-            <input
-              className="logo-upload"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={busy}
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                if (!f) return
-                e.target.value = ''
-                wait(true)
-                try {
-                  setLogo(await resize(f, true))
-                } catch (e) {
-                  alert(problem(e))
-                } finally {
-                  wait(false)
-                }
-              }}
-            />
-          </label>
-          {logo && (
-            <button type="button" className="text-link" onClick={() => setLogo('')}>
-              移除 Logo
-            </button>
+          <div className="angle-block">
+            <div className="tr-between">
+              <b>AI 三视图</b>
+              {!coverData ? (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoViews}
+                  aria-label="选图后生成三视图"
+                  className="auto-opt"
+                  onClick={() => setAutoViews(!autoViews)}
+                >
+                  选图后生成
+                  <i />
+                </button>
+              ) : !views.length ? (
+                <button
+                  className="tr-btn soft"
+                  type="button"
+                  disabled={making || busy}
+                  onClick={() => generate(coverData)}
+                >
+                  {making ? '正在生成…' : '生成三视图'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={include}
+                  aria-label="附上三视图"
+                  className="auto-opt"
+                  onClick={() => includeViews(!include)}
+                >
+                  随卡片发布
+                  <i />
+                </button>
+              )}
+            </div>
+            {!views.length ? (
+              <p className="fine">
+                {making
+                  ? '正在用首图制作正面、侧面和背面，可继续编辑文案。'
+                  : '可选。仅将首图交给 SkillRouter，使用 1 张生图额度。自动搭配趣味场景，不影响原图。'}
+              </p>
+            ) : (
+              <>
+                <div className="view-strip">
+                  {views.map((src, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      aria-pressed={frame === i + images.length}
+                      onClick={() => {
+                        setFrame(i + images.length)
+                        showScene(true)
+                      }}
+                    >
+                      <img src={src} alt={faceTitles[i]} />
+                      {faceTitles[i]}
+                    </button>
+                  ))}
+                </div>
+                <p className="fine">{viewNote} 点击切换视角和场景。</p>
+              </>
+            )}
+            {imageError && <p role="alert">{imageError}</p>}
+          </div>
+          {!coverData && (
+            <div className="angle-block">
+              <div className="tr-between">
+                <b>AI 标题与说明</b>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoPolish}
+                  aria-label="自动润色标题与说明"
+                  className="auto-opt"
+                  onClick={() => setAutoPolish(!autoPolish)}
+                >
+                  选图后润色
+                  <i />
+                </button>
+              </div>
+              <p className="fine">
+                默认在本机起草。开启后，识别品名并筛选热点后自动润色一次，使用 1
+                次文字额度，提交品名、草稿与所选报道。
+              </p>
+            </div>
           )}
+          <div className="logo-field">
+            <label>
+              品牌 Logo（可选）
+              <span className="logo-pick">
+                {logo ? <img alt="已选 Logo" src={logo} /> : <Plus size={16} />}
+                {logo ? '换一张' : '上传 Logo'}
+              </span>
+              <input
+                className="logo-upload"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={busy}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0]
+                  if (!f) return
+                  e.target.value = ''
+                  wait(true)
+                  try {
+                    setLogo(await resize(f, true))
+                  } catch (e) {
+                    alert(problem(e))
+                  } finally {
+                    wait(false)
+                  }
+                }}
+              />
+            </label>
+            {logo && (
+              <button type="button" className="text-link" onClick={() => setLogo('')}>
+                移除 Logo
+              </button>
+            )}
+          </div>
           <label>
             产品
             <input
@@ -1041,7 +1360,7 @@ function Composer({
               value={product}
               onChange={(e) => {
                 setProduct(e.target.value)
-                if (!manual && cover && cover !== 'company') choose(localPick(e.target.value, as))
+                if (!manual && coverData) choose(localPick(e.target.value, as))
               }}
               placeholder="例如 咖啡生豆"
             />
@@ -1068,6 +1387,27 @@ function Composer({
               ))}
             </div>
           )}
+          <div className="tr-between auto-copy">
+            <b>发布文案</b>
+            {undo ? (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => {
+                  rename(undo.title)
+                  describe(undo.description)
+                  choose(undo.stage)
+                  caption(undo.headline)
+                  setUndo(undefined)
+                  lock(true)
+                }}
+              >
+                撤销润色
+              </button>
+            ) : (
+              <small>自动起草，可直接改写</small>
+            )}
+          </div>
           <label>
             标题
             <input
@@ -1098,6 +1438,9 @@ function Composer({
             />
           </label>
           <SceneCoach
+            autoPolish={autoPolish}
+            consume={() => setAutoPolish(false)}
+            onBusy={setPolishing}
             draft={{ title, description }}
             onIdea={(idea, line) => {
               if (!review && !manual && coverData) {
@@ -1106,6 +1449,7 @@ function Composer({
               }
             }}
             polish={(answer) => {
+              setUndo({ title, description, stage, headline })
               if (answer.description) describe(answer.description)
               if (answer.headline) {
                 caption(answer.headline)
@@ -1114,7 +1458,7 @@ function Composer({
             }}
             product={product}
             role={as}
-            cover={cover ? photos[cover] : undefined}
+            cover={coverData}
             stage={stage}
             apply={(i, t) => {
               choose(i)
@@ -1143,6 +1487,8 @@ function Composer({
             onChange={(i) => {
               lock(true)
               choose(i)
+              setFrame(0)
+              showScene(true)
               if (autoLabel) caption('')
             }}
             original
@@ -1179,12 +1525,12 @@ function Composer({
               placeholder="公司、团队或个人称呼"
             />
           </label>
-          <button disabled={busy} className="tr-btn blue">
+          <button disabled={busy || making || polishing} className="tr-btn blue">
             <Check />
             预览发布
           </button>
         </form>
-        {error && <p role="alert">{error}</p>}
+        {error && review && <p role="alert">{error}</p>}
       </div>
     </Sheet>
   )
