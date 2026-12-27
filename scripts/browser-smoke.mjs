@@ -162,6 +162,7 @@ async function main() {
     await checkPalette('.tr-nav button, .board-head button, .board-head h1')
     if (await page.$('aside nav')) throw Error('legacy nav')
     if (await page.$('nav button:has(.lucide-sliders-horizontal)')) throw Error('duplicate search')
+    await click('找全球线索', '.examples button')
     await click('细化搜索', '.examples button')
     if (
       await page.evaluate(() =>

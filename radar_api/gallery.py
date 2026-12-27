@@ -14,7 +14,39 @@ from .rooms import ROLES, Invalid, check, digest, empty, field, identifier, time
 
 VIEWS = ("aiFront", "aiSide", "aiBack")
 ORIGINALS = ("front", "side", "back", "company", "detail", "logo")
-SLOTS = ORIGINALS + VIEWS
+SLOTS = ORIGINALS + VIEWS + ("aiScene",)
+
+
+def intent_terms(query):
+    text = re.sub(r"(?<=[一-龥])\s+(?=[一-龥])", "", query.lower())
+    topics = re.findall(
+        r"字幕校对|机械臂|机械手|灵巧手|具身智能|机器人|抓取|上料|备货|配音|字幕|仓储|仓库|排班|质检|巡检|传感器|外骨骼|智能硬件|[a-z0-9]{4,}",
+        text,
+    )
+    return [
+        "%" + word + "%"
+        for word in dict.fromkeys(topics)
+        if word
+        not in {
+            "with",
+            "that",
+            "need",
+            "have",
+            "from",
+            "looking",
+            "find",
+            "want",
+            "what",
+            "this",
+            "agent",
+            "software",
+            "tool",
+            "help",
+            "search",
+            "more",
+            "your",
+        }
+    ][:5]
 
 
 def image(raw):
@@ -127,10 +159,13 @@ def gallery(db, b, client):
         topic = b.get("topic", "")
         check(isinstance(topic, str) and len(topic) <= 40)
         rows = db.execute(
-            """SELECT id,body-'_crew',created,owner=%s FROM radar_posts WHERE (visible OR (%s AND body ? 'archived')) AND (NOT %s OR body ? 'project') AND (NOT %s OR owner=%s OR (body->'_crew'->'applications') @> jsonb_build_array(jsonb_build_object('owner',%s::text))) AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
-           (NOT %s OR owner=%s) AND strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)),lower(%s))>0
+            """SELECT id,body-'_crew'-'_recipient'-'_social',created,owner=%s FROM radar_posts WHERE (NOT body ? '_recipient' OR (%s AND (owner=%s OR body->>'_recipient'=%s))) AND (visible OR (%s AND body ? 'archived')) AND (NOT %s OR body ? 'project') AND (NOT %s OR owner=%s OR (body->'_crew'->'applications') @> jsonb_build_array(jsonb_build_object('owner',%s::text))) AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
+           (NOT %s OR owner=%s) AND (strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)),lower(%s))>0 OR lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)) LIKE ANY(%s::text[]))
            ORDER BY created DESC,id LIMIT 25 OFFSET %s""",
             (
+                owner,
+                mine or b.get("participating") is True or ids is not None,
+                owner,
                 owner,
                 b.get("participating") is True,
                 b.get("projects") is True,
@@ -144,6 +179,7 @@ def gallery(db, b, client):
                 mine,
                 owner,
                 query.strip(),
+                intent_terms(query) if len(query.strip()) > 4 else [],
                 page * 24,
             ),
         ).fetchall()
@@ -175,6 +211,7 @@ def gallery(db, b, client):
             FROM radar_posts p JOIN radar_posts origin ON p.body->>'sourceId'=origin.id::text
             WHERE origin.owner=%s AND origin.visible AND p.visible AND p.owner<>origin.owner
             AND p.body->>'inviteOwner'='true' AND p.body->'project'->>'locked'='false'
+            AND NOT (p.body->'project' ? 'declined') AND (NOT (p.body ? '_recipient') OR p.body->'project'->'seats'->1->>'taken'='false')
             ORDER BY p.created DESC LIMIT 40""",
             (owner,),
         ).fetchall()
@@ -247,12 +284,29 @@ def gallery(db, b, client):
         "SELECT owner,body FROM radar_posts WHERE id=%s AND visible FOR UPDATE", (uid,)
     ).fetchone()
     check(row, "发布已下架")
+    check(
+        not row[1].get("_recipient") or owner in (row[0], row[1]["_recipient"]),
+        "发布不可用",
+    )
+    if action == "social":
+        body = row[1]
+        check(not body.get("privateInvite"), "定向邀请不开放公共互动")
+        result = social(body, owner, row[0], b)
+        if b.get("op") != "read":
+            db.execute("UPDATE radar_posts SET body=%s WHERE id=%s", (Jsonb(body), uid))
+        return result
     if action == "remove":
         check(row[0] == owner)
         body = row[1]
         if body.get("project", {}).get("locked"):
             body.update(
-                archived=True, slots=[], branded=False, hasViews=False, stage=-1
+                archived=True,
+                slots=[],
+                branded=False,
+                hasViews=False,
+                hasScene=False,
+                hasVideo=False,
+                stage=-1,
             )
             for key in ("email", "profiles", "inviteOwner", "sourceId"):
                 body.pop(key, None)
@@ -280,6 +334,10 @@ def ask(db, b, client, owner, automated=False):
         "SELECT owner,body FROM radar_posts WHERE id=%s AND visible FOR UPDATE", (uid,)
     ).fetchone()
     check(row, "发布已下架")
+    check(
+        not row[1].get("_recipient") or owner in (row[0], row[1]["_recipient"]),
+        "发布不可用",
+    )
     check(
         row[0] != owner and b.get("role") in ROLES and b["role"] != row[1]["role"],
         "请选择互补的身份",
@@ -385,6 +443,20 @@ def prepare(b, preview=False):
         if b.get("sourceId"):
             meta["sourceId"] = identifier(b["sourceId"])
             meta["inviteOwner"] = b.get("inviteOwner") is True
+    if b.get("privateInvite") is True:
+        check(
+            meta.get("inviteOwner")
+            and not b.get("photos")
+            and not b.get("clip")
+            and not b.get("email")
+            and not b.get("profiles"),
+            "定向邀请仅支持文字，不附带图片、视频或公开联系方式",
+        )
+        check(
+            len(meta["project"]["seats"]) == 2,
+            "定向邀请仅限双方，招募更多人请另建公开项目",
+        )
+        meta["privateInvite"] = True
     photos = b.get("photos", {})
     check(
         isinstance(photos, dict)
@@ -397,6 +469,9 @@ def prepare(b, preview=False):
         "请至少上传一张图",
     )
     slots = [s for s in SLOTS if s in photos]
+    if "aiScene" in photos:
+        meta["hasScene"] = True
+        stage = -1
     if b.get("freePhotos") is True:
         meta["freePhotos"] = True
     if set(photos) & set(VIEWS):
@@ -410,9 +485,12 @@ def prepare(b, preview=False):
         role=role,
         stage=stage,
         scale=scale,
-        slots=[k for k in slots if k != "logo" and k not in VIEWS],
+        slots=[k for k in slots if k not in ("logo", "aiScene") and k not in VIEWS],
         branded="logo" in slots,
     )
+    if b.get("clip"):
+        clip_bytes(b["clip"])
+        meta["hasVideo"] = True
     if preview:
         for slot in slots:
             image(photos[slot])
@@ -460,6 +538,9 @@ def publish(db, b, client, owner, automated=False):
         ).fetchone()
         check(src, "原商品已下架或无法关联")
         check(not automated or not meta.get("inviteOwner"), "代发授权不含邀请权限")
+        if meta.get("privateInvite"):
+            check(src[0] != owner and not automated, "定向邀请需由本人发给原作者")
+            meta["_recipient"] = src[0]
         if src[0] == owner:
             meta.pop("inviteOwner", None)
         if meta.get("inviteOwner"):
@@ -477,9 +558,87 @@ def publish(db, b, client, owner, automated=False):
         "INSERT INTO radar_posts(id,owner,client,body) VALUES(%s,%s,%s,%s)",
         (uid, owner, client, Jsonb(meta)),
     )
+    if meta.get("hasVideo"):
+        db.execute(
+            "INSERT INTO radar_photos VALUES(%s,'demo',%s)",
+            (uid, clip_bytes(b["clip"])),
+        )
     for slot in slots:
         db.execute(
             "INSERT INTO radar_photos VALUES(%s,%s,%s)",
             (uid, slot, image(photos[slot])),
         )
     return {"id": uid, "path": "/app/home?card=" + str(uid)}
+
+
+def clip_bytes(raw):
+    check(
+        isinstance(raw, str)
+        and raw.startswith("data:video/mp4;base64,")
+        and len(raw) < 2850000,
+        "只支持 2 MB 内的 MP4 演示",
+    )
+    try:
+        data = base64.b64decode(raw.split(",", 1)[1], validate=True)
+    except ValueError:
+        raise Invalid("视频数据不完整")
+    check(
+        32 < len(data) <= 2000000
+        and data[4:8] == b"ftyp"
+        and b"moov" in data
+        and b"mdat" in data,
+        "请检查 MP4 格式与体积",
+    )
+    return data
+
+
+def social(body, owner, creator, b):
+    data = body.setdefault("_social", {"likes": [], "comments": []})
+    likes, notes = data["likes"], data["comments"]
+    op = b.get("op")
+    if op == "like":
+        if owner not in likes:
+            check(len(likes) < 3000, "点赞人数达到当前版本上限")
+            likes.append(owner)
+    elif op == "unlike":
+        if owner in likes:
+            likes.remove(owner)
+    elif op == "comment":
+        check(len(notes) < 200, "本帖讨论已满")
+        parent = b.get("replyTo")
+        if parent:
+            check(any(n["id"] == parent for n in notes), "原留言已移除")
+        notes.append(
+            dict(
+                id=str(uuid4()),
+                owner=owner,
+                name=field(b.get("name"), 32),
+                text=field(b.get("text"), 400),
+                replyTo=parent or None,
+                at=timestamp(),
+            )
+        )
+    elif op == "delete":
+        note = next((n for n in notes if n["id"] == b.get("note")), None)
+        check(
+            note and owner in (creator, note["owner"]), "只能移除本人或本人作品下的留言"
+        )
+        notes.remove(note)
+    else:
+        check(op == "read")
+    return {
+        "count": len(likes),
+        "liked": owner in likes,
+        "comments": [
+            dict(
+                id=n["id"],
+                name=n["name"],
+                text=n["text"],
+                at=n["at"],
+                replyTo=n.get("replyTo"),
+                author=n["owner"] == creator,
+                removable=owner in (creator, n["owner"]),
+            )
+            for n in notes
+        ],
+    }

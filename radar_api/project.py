@@ -34,6 +34,14 @@ def plan(raw):
         {"job": field(r.get("job"), 28), "share": split[i], "taken": i == 0}
         for i, r in enumerate(rows)
     ]
+    for original, seat in zip(rows, seats):
+        if original.get("mode"):
+            check(
+                original["mode"] in ("human", "agent", "hybrid"), "请选择有效的协作方式"
+            )
+            seat["mode"] = original["mode"]
+        if original.get("task"):
+            seat["task"] = field(original["task"], 120)
     return {
         "kind": raw["kind"],
         "basis": field(raw.get("basis"), 220),
@@ -61,7 +69,10 @@ def update(body, captain, me, b):
             type(b.get("version")) is int and b["version"] == version,
             "方案已更新，请刷新后核对",
         )
-        check(not plan["locked"] or command == "say", "本版分成已经确认，无法单方修改")
+        check(
+            not plan["locked"] or command in ("say", "deal", "ack"),
+            "本版分成已经确认，无法单方修改",
+        )
 
     def changed():
         check(version < 200, "已到版本上限")
@@ -77,7 +88,42 @@ def update(body, captain, me, b):
         plan["version"] += 1
         crew["agreed"] = []
 
-    if command == "apply":
+    check(not plan.get("declined") or command == "read", "邀请已结束")
+    if command == "passInvite":
+        check(
+            body.get("_recipient") == me
+            and not mine
+            and not captain
+            and not seats[1]["taken"],
+            "邀请不可用",
+        )
+        changed()
+        plan["declined"] = True
+    elif command == "acceptInvite":
+        check(
+            body.get("_recipient") == me
+            and not mine
+            and not captain
+            and len(seats) == 2
+            and not seats[1]["taken"],
+            "邀请不可用",
+        )
+        changed()
+        mine = dict(
+            worker="human",
+            owner=me,
+            id=str(uuid4()),
+            slot=1,
+            name="原作者",
+            resume="原作品发布者",
+            proposal="加入讨论，分成待另行确认",
+            accepted=True,
+        )
+        applications.append(mine)
+        seats[1]["taken"] = True
+        joined = True
+    elif command == "apply":
+        check(not body.get("privateInvite"), "定向邀请由原作者本人接受")
         index = b.get("slot")
         check(
             not captain and not mine and len(applications) < 80,
@@ -117,6 +163,8 @@ def update(body, captain, me, b):
         if mine["accepted"]:
             changed()
             seats[mine["slot"]]["taken"] = False
+            if body.get("privateInvite"):
+                plan["declined"] = True
         applications.remove(mine)
         mine = None
         joined = False
@@ -140,6 +188,68 @@ def update(body, captain, me, b):
         if plan["locked"]:
             applications[:] = [a for a in applications if a["accepted"]]
             plan["confirmedAt"] = timestamp()
+    elif command == "deal":
+        check(captain and plan["locked"], "全员确认后由队长登记")
+        prev = crew.get("deal", {})
+        check(
+            type(b.get("revision")) is int
+            and b.get("revision") == prev.get("revision", 0),
+            "台账已更新，请刷新",
+        )
+        amounts = [b.get(k) for k in ("paid", "refund", "cost")]
+        check(
+            all(type(v) is int and 0 <= v <= 10**11 for v in amounts),
+            "金额须为非负整数分",
+        )
+        paid, refund, cost = amounts
+        check(paid >= refund + cost, "扣减不可超出回款")
+        currency = field(b.get("currency"), 3)
+        check(currency in ("CNY", "USD", "EUR"), "请选择币种")
+        check(
+            not prev
+            or (
+                prev["currency"] == currency
+                and prev["label"] == field(b.get("label"), 80)
+            ),
+            "修订需沿用原商机与币种",
+        )
+        net = paid - refund - cost
+        amounts = [net * s["share"] // 100 for s in seats]
+        # Largest remainder, ties resolved by stable seat order
+        for i in sorted(
+            range(len(seats)), key=lambda i: -(net * seats[i]["share"] % 100)
+        )[: net - sum(amounts)]:
+            amounts[i] += 1
+        if prev:
+            check(len(crew.setdefault("ledger", [])) < 100, "试点台账已满")
+            crew["ledger"].append(prev)
+        crew["deal"] = dict(
+            revision=prev.get("revision", 0) + 1,
+            version=version,
+            at=timestamp(),
+            label=field(b.get("label"), 80),
+            proof=field(b.get("proof"), 180),
+            currency=currency,
+            paid=paid,
+            refund=refund,
+            cost=cost,
+            net=net,
+            amounts=amounts,
+            acks=[],
+        )
+    elif command == "ack":
+        deal = crew.get("deal")
+        check(
+            joined
+            and plan["locked"]
+            and deal
+            and type(b.get("revision")) is int
+            and b.get("revision") == deal["revision"],
+            "请重新核对台账",
+        )
+        slot = 0 if captain else mine["slot"]
+        if slot not in deal["acks"]:
+            deal["acks"].append(slot)
     elif command == "say":
         check(joined and len(crew["log"]) < 300, "仅队员可参与讨论，最多 300 条")
         crew["log"].append(
@@ -155,6 +265,9 @@ def update(body, captain, me, b):
         check(command == "read")
     return {
         "project": plan,
+        "deal": crew.get("deal") if joined else None,
+        "ledger": crew.get("ledger", []) if joined else [],
+        "direct": bool(body.get("privateInvite")),
         "captain": captain,
         "joined": joined,
         "applications": [
@@ -176,6 +289,10 @@ def action(db, b, owner):
     ).fetchone()
     check(row, "组队项目已下架")
     body = row[1]
+    check(
+        not body.get("_recipient") or owner in (row[0], body["_recipient"]),
+        "定向项目仅对双方开放",
+    )
     if body.get("archived"):
         check(
             row[0] == owner

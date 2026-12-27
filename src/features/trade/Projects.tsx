@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react'
+import { Ledger, type Entry } from './Interaction'
 import { gallery, problem } from './publishing'
-import { Plus, X, UsersRound, Lightbulb } from 'lucide-react'
-type Seat = { job: string; share: number; taken?: boolean }
+import { X, UsersRound, Lightbulb } from 'lucide-react'
+type Seat = {
+  job: string
+  share: number
+  taken?: boolean
+  mode?: 'agent' | 'human' | 'hybrid'
+  task?: string
+}
 export type Kind = 'trade' | 'team' | 'wish'
 export type Project = {
   kind: 'team' | 'wish'
@@ -10,6 +17,7 @@ export type Project = {
   milestone: string
   version: number
   locked?: boolean
+  declined?: boolean
 }
 export function starter(kind: 'team' | 'wish'): Project {
   return {
@@ -114,9 +122,103 @@ function Shares({ p }: { p: Project }) {
           <b>{!i ? s.job.replace(/^队长\s*·\s*/, '') || '发起人' : s.job}</b>
           <small>{!i ? '队长' : s.taken ? '已组队' : '招募中'}</small>
           <strong>{s.share}%</strong>
+          {(s.mode || s.task) && (
+            <small className="job-task">
+              {s.mode === 'agent'
+                ? 'Agent'
+                : s.mode === 'hybrid'
+                  ? '人和 Agent'
+                  : s.mode === 'human'
+                    ? '真人'
+                    : ''}{' '}
+              {s.task}
+            </small>
+          )}
         </div>
       ))}
     </div>
+  )
+}
+
+export function TeamMap({
+  p,
+  set,
+  direct,
+}: {
+  p: Project
+  set: (v: Project) => void
+  direct: boolean
+}) {
+  const [focus, pick] = useState(0)
+  const i = Math.min(focus, p.seats.length - 1)
+  const slot = p.seats[i]
+  function change(x: Partial<Seat>) {
+    set({ ...p, seats: p.seats.map((a, j) => (j === i ? { ...a, ...x } : a)) })
+  }
+  function add(mode: 'human' | 'agent') {
+    const seat: Seat =
+      mode === 'agent'
+        ? { job: '演示与跟进', mode, share: 0, task: '整理试用反馈，准备下一次演示。' }
+        : { job: '合作伙伴', mode, share: 0 }
+    pick(p.seats.length)
+    set({ ...p, seats: [...p.seats, seat] })
+  }
+  return (
+    <>
+      <div className="team-tree">
+        {p.seats.map((a, j) => (
+          <button type="button" key={j} onClick={() => pick(j)} aria-pressed={i === j}>
+            <small>
+              {j === 0 ? '发起人' : direct ? '原作者' : '待招募'} ·{' '}
+              {a.mode === 'hybrid'
+                ? '协同'
+                : a.mode === 'agent'
+                  ? 'Agent'
+                  : a.mode === 'human'
+                    ? '真人'
+                    : '不限'}
+            </small>
+            <b>{a.job.replace(/^队长\s*·\s*/, '') || '待命名'}</b>
+            <strong>{a.share}%</strong>
+          </button>
+        ))}
+      </div>
+      <div className="seat-box">
+        <label>
+          {slot.job || '待命名'} · 参与方式
+          <select
+            aria-label="岗位参与方式"
+            value={slot.mode || ''}
+            onChange={(e) => change({ mode: (e.target.value || undefined) as Seat['mode'] })}
+          >
+            <option value="">不限</option>
+            <option value="human">真人</option>
+            <option value="agent">Agent</option>
+            <option value="hybrid">人和 Agent 协同</option>
+          </select>
+        </label>
+        <label>
+          交付任务
+          <input
+            aria-label="岗位任务"
+            value={slot.task || ''}
+            placeholder="例如，约一次演示，交付工位清单"
+            maxLength={120}
+            onChange={(e) => change({ task: e.target.value })}
+          />
+        </label>
+      </div>
+      {!direct && p.seats.length < 8 && (
+        <div className="tr-row">
+          <button type="button" className="tr-btn" onClick={() => add('human')}>
+            ＋ 招募成员
+          </button>
+          <button type="button" className="tr-btn" onClick={() => add('agent')}>
+            ＋ Agent 岗位
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 export function SplitEditor({
@@ -160,6 +262,7 @@ export function SplitEditor({
           />
           <input
             type="number"
+            onWheel={(e) => e.currentTarget.blur()}
             aria-label={'分成 ' + (i + 1)}
             min={0}
             max={100}
@@ -181,14 +284,13 @@ export function SplitEditor({
           )}
         </div>
       ))}
-      {!revise && p.seats.length < 8 && (
+      {!revise && sum(p.seats) !== 100 && sum(p.seats) - p.seats[0].share <= 100 && (
         <button
           type="button"
           className="text-link"
-          onClick={() => set({ ...p, seats: [...p.seats, { job: '', share: 0 }] })}
+          onClick={() => change(0, { share: 100 - sum(p.seats) + p.seats[0].share })}
         >
-          <Plus size={14} />
-          添加分工
+          用队长份额补齐至 100%
         </button>
       )}
       <label>
@@ -260,6 +362,9 @@ type Candidate = {
   accepted: boolean
 }
 type State = {
+  deal?: Entry
+  ledger: Entry[]
+  direct?: boolean
   project: Project
   captain: boolean
   joined: boolean
@@ -300,21 +405,41 @@ export function Crew({ id, project }: { id: string; project: Project }) {
       <Terms p={p} />
       <div className="tr-between">
         <b>
-          {state?.captain
-            ? '队长管理'
-            : state?.joined
-              ? '我的团队'
-              : mine
-                ? '已提交报名'
-                : p.locked || !open.length
-                  ? '暂无空位'
-                  : '加入项目'}
+          {p.declined
+            ? '邀请已结束'
+            : state?.captain
+              ? '队长管理'
+              : state?.joined
+                ? '我的团队'
+                : mine
+                  ? '已提交报名'
+                  : p.locked || !open.length
+                    ? '暂无空位'
+                    : '加入项目'}
         </b>
         <button className="text-link" disabled={busy} onClick={() => run('read')}>
           刷新进度
         </button>
       </div>
-      {state && !state.captain && !mine && !!open.length && !p.locked && (
+      {p.declined && <p role="status">邀请已婉拒。发起人可在「我的发布」中撤下提案。</p>}
+      {state?.direct && !p.declined && !state.captain && !mine && open.length > 0 && !p.locked && (
+        <div className="team-brief">
+          <p>这是原作者专属邀请。加入后可讨论改价，分成仍需双方另行确认。</p>
+          <button disabled={busy} className="tr-btn blue" onClick={() => void run('acceptInvite')}>
+            接受邀请并加入讨论
+          </button>
+          <button
+            disabled={busy}
+            className="text-link"
+            onClick={() => {
+              if (confirm('婉拒这次组队邀请？')) void run('passInvite')
+            }}
+          >
+            婉拒邀请
+          </button>
+        </div>
+      )}
+      {state && !state.direct && !state.captain && !mine && !!open.length && !p.locked && (
         <details>
           <summary>选择分工并提交简历</summary>
           <form
@@ -413,7 +538,7 @@ export function Crew({ id, project }: { id: string; project: Project }) {
           )}
         </details>
       ))}
-      {state?.joined && (
+      {state?.joined && !p.declined && (
         <>
           {!p.locked &&
             state.captain &&
@@ -474,8 +599,19 @@ export function Crew({ id, project }: { id: string; project: Project }) {
               ))}
             </details>
           )}
+          {p.locked && (
+            <Ledger
+              deal={state.deal}
+              prior={state.ledger || []}
+              run={run}
+              captain={state.captain}
+              busy={busy}
+              jobs={p.seats.map((s) => s.job)}
+              myRole={state.applications.find((a) => a.accepted)?.slot ?? -1}
+            />
+          )}
           <h4>团队讨论</h4>
-          <p className="fine">只对当前成员可见。可商议分成、记录交付与复盘。</p>
+          <p className="fine">新加入的成员也能看见历史讨论。不要填写客户名单或交易凭证原件。</p>
           {state.log.map((m, i) => (
             <p key={i}>
               <b>

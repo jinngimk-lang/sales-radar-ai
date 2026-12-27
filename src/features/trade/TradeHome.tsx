@@ -47,7 +47,7 @@ import './tako.css'
 import './studio.css'
 
 type Saved = { a: Account; p: Plan }
-const examples = ['咖啡生豆', '光伏组件', '工业机器人']
+const examples = ['工业机器人', '字幕校对软件', '协作机械臂']
 const tools = [
   ['command', Bot],
   ['targets', Target],
@@ -166,6 +166,8 @@ export function TradeHome() {
     () => new URLSearchParams(location.search).get('lang') === 'en',
   )
   const [draft, setDraft] = useState(entry.get('product')?.slice(0, 100) || '')
+  const [siteOnly, chooseSite] = useState(true)
+  const [siteQuery, findHere] = useState({ value: '' })
   const [region, setRegion] = useState(() => read<string>('region', ''))
   const [p, setPlan] = useState(() => plan(examples[0], 'seller'))
   const [publishing, publish] = useState(false)
@@ -247,6 +249,11 @@ export function TradeHome() {
     onlyTimely(false)
   }
   function go(next: Page, reset = false) {
+    if (next === 'discover' && (reset || page === 'discover')) {
+      chooseSite(true)
+      findHere({ value: '' })
+      setDraft('')
+    }
     if (next === 'discover' && (reset || page === 'discover') && !sample) {
       cancel.current.abort()
       setSample(true)
@@ -317,12 +324,21 @@ export function TradeHome() {
   }
   const saveId = ({ p, a }: Saved) => identity(a) + p.product + p.role
   const isSaved = (pair: Saved) => saved.some((x) => saveId(x) === saveId(pair))
+  function submitFinder(text: string) {
+    if (!siteOnly) return void search(text, p.role)
+    if (!text.trim()) return input.current?.focus()
+    if (!sample) go('discover', true)
+    setDraft(text)
+    findHere({ value: text.trim() })
+  }
   async function search(
     product: string,
     role: Role,
     opts: { phrase?: string; network?: string; route?: RouteIdea; region?: string } = {},
   ) {
     if (!product.trim()) return input.current?.focus()
+    chooseSite(false)
+    findHere({ value: '' })
     setTool('')
     setPaneContext(undefined)
     setFocusLead(undefined)
@@ -619,7 +635,7 @@ export function TradeHome() {
           <div className="board-head wrap">
             <div className="headline">
               <h1>全球供需广场</h1>
-              <p>找买家、找货源、做撮合</p>
+              <p>发现软件与具身智能作品，组队销售</p>
             </div>
             <div className="hero-copy">
               <div className="roles">
@@ -635,7 +651,7 @@ export function TradeHome() {
                     aria-pressed={p.role === role}
                     onClick={() => {
                       if (p.role === role) return
-                      if (sample && !draft.trim()) {
+                      if (siteOnly || (sample && !draft.trim())) {
                         clear()
                         setPlan(plan(examples[0], role))
                       } else void search(draft.trim() || p.product, role)
@@ -650,7 +666,7 @@ export function TradeHome() {
                 className="finder"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  void search(draft, p.role)
+                  submitFinder(draft)
                 }}
               >
                 <Search />
@@ -659,11 +675,13 @@ export function TradeHome() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={
-                    p.role === 'buyer'
-                      ? '输入产品，寻找全球供应商'
-                      : p.role === 'seller'
-                        ? '输入产品，寻找全球买家'
-                        : '输入产品，匹配供需双方'
+                    siteOnly
+                      ? '搜作品、需求或搭档，如「有仓储客户，找机械臂」'
+                      : p.role === 'buyer'
+                        ? '输入产品，寻找全球供应商'
+                        : p.role === 'seller'
+                          ? '输入产品，寻找全球买家'
+                          : '输入产品，匹配供需双方'
                   }
                   aria-label="产品名称或规格"
                   required
@@ -675,6 +693,7 @@ export function TradeHome() {
                     aria-label="清空产品"
                     onClick={() => {
                       setDraft('')
+                      findHere({ value: '' })
                       input.current?.focus()
                     }}
                   >
@@ -685,31 +704,54 @@ export function TradeHome() {
                   <Earth />
                   <Select
                     label="全球"
-                    items={Object.keys(regionNames)}
-                    value={region}
+                    items={['站内', ...Object.keys(regionNames)]}
+                    value={siteOnly ? '站内' : region}
                     set={(v) => {
-                      setRegion(v)
-                      if (draft.trim()) void search(draft, p.role, { region: v })
+                      if (v === '站内') {
+                        const old = draft
+                        if (!sample) go('discover', true)
+                        chooseSite(true)
+                        setDraft(old)
+                      } else {
+                        chooseSite(false)
+                        findHere({ value: '' })
+                        setRegion(v)
+                      }
                     }}
                   />
                 </div>
                 <button className="launch" type="submit">
-                  找一找
+                  {siteOnly ? '搜站内' : '找线索'}
                 </button>
               </form>
               <div className="examples">
-                {sample && (
-                  <button className="refine" onClick={() => openTool('routes')}>
-                    <SlidersHorizontal size={14} />
-                    细化搜索
+                {siteOnly ? (
+                  <button
+                    className="refine"
+                    onClick={() => {
+                      chooseSite(false)
+                      findHere({ value: '' })
+                      setRegion('')
+                      input.current?.focus()
+                    }}
+                  >
+                    <Earth size={14} />
+                    找全球线索
                   </button>
+                ) : (
+                  sample && (
+                    <button className="refine" onClick={() => openTool('routes')}>
+                      <SlidersHorizontal size={14} />
+                      细化搜索
+                    </button>
+                  )
                 )}
                 {examples.map((s) => (
-                  <button key={s} onClick={() => search(s, p.role)}>
+                  <button key={s} onClick={() => submitFinder(s)}>
                     {s}
                   </button>
                 ))}
-                {model && (
+                {model && !siteOnly && (
                   <label
                     className="model-choice"
                     title={model + ' · 扩展行业时会消耗模型额度，关闭后使用本地规则'}
@@ -743,6 +785,11 @@ export function TradeHome() {
         ) : (
           <>
             <Gallery
+              siteQuery={siteQuery}
+              clearQuery={() => {
+                setDraft('')
+                findHere({ value: '' })
+              }}
               mode={page === 'saved' ? 'saved' : sample ? 'home' : 'search'}
               role={p.role}
               product={sample ? '' : p.product}

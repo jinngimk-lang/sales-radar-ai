@@ -107,12 +107,15 @@ def dispatch(op, b, ip, authorization=""):
         for item in data["items"]:
             item.pop("mine", None)
             item["path"] = "/app/home?card=" + item["id"]
+            if item.get("hasVideo"):
+                item["video"] = "/api/trade/photo?id=" + item["id"] + "&slot=demo"
             item["photos"] = {
                 s: "/api/trade/photo?id=" + item["id"] + "&slot=" + s
                 for s in [
                     *item["slots"],
                     *(VIEWS if item.get("hasViews") else []),
                     *(["logo"] if item.get("branded") else []),
+                    *(["aiScene"] if item.get("hasScene") else []),
                 ]
             }
         return reply(
@@ -125,7 +128,7 @@ def dispatch(op, b, ip, authorization=""):
             return reply(automation(db, b, client_id(ip), authorization))
     if op in ("rooms", "gallery", "photo"):
         if op == "photo":
-            check(b.get("slot") in SLOTS)
+            check(b.get("slot") in (*SLOTS, "demo"))
             with connect() as db:
                 row = db.execute(
                     "SELECT content FROM radar_photos f JOIN radar_posts p ON p.id=f.post_id WHERE p.visible AND p.id=%s AND f.slot=%s",
@@ -135,7 +138,7 @@ def dispatch(op, b, ip, authorization=""):
                     return error("图片已下架", 404)
                 return Response(
                     bytes(row[0]),
-                    media_type="image/webp",
+                    media_type="video/mp4" if b.get("slot") == "demo" else "image/webp",
                     headers={
                         "Cache-Control": "private, max-age=60",
                         "X-Content-Type-Options": "nosniff",
@@ -145,6 +148,7 @@ def dispatch(op, b, ip, authorization=""):
             (
                 b.get("action") in ("create", "publish", "ask")
                 or b.get("command") == "apply"
+                or b.get("op") == "comment"
             )
             and not limit(ip, "write", 10)
         ):
@@ -155,7 +159,7 @@ def dispatch(op, b, ip, authorization=""):
             )
     if not limit(ip, "search", 100):
         return error("请求频繁，请稍后再试", 429)
-    if op in ("image-options", "views"):
+    if op in ("image-options", "views", "scene"):
         if not limit(ip, "image", 12):
             return error("请求过于频繁", 429)
         secret = studio.key()
@@ -164,16 +168,40 @@ def dispatch(op, b, ip, authorization=""):
             return reply({"enabled": True})
         check(b.get("consent") is True, "请确认本次使用一张生图额度")
         src = studio.reference(b.get("photo"))
+        scene = None
+        if op == "scene":
+            recent = scan(b.get("term"), b.get("market", "CN"))
+            candidates = recent["items"]
+            if b.get("inspiration"):
+                candidates = [t for t in candidates if t["id"] == b["inspiration"]]
+            check(
+                candidates, "未能重新核验话题。请刷新灵感后再生成，本次未使用图片额度。"
+            )
+            scene = json.dumps(
+                {
+                    "product": field(b.get("term"), 70),
+                    "setting": field(b.get("scene"), 500),
+                    "cultural_context": [
+                        {"topic": s["category"], "headline": s["title"]}
+                        for s in candidates
+                    ],
+                },
+                ensure_ascii=False,
+            )
         settings = studio.options(secret)
         with connect() as db:
             if not reserve(db, client_id(ip)):
                 return error("今日 Agent 额度已用完，可用原图发布", 429)
-        return reply(studio.render(src, settings, secret))
+        return reply(studio.render(src, settings, secret, scene))
     if op == "inspiration":
-        return reply(scan(b.get("term")))
+        return reply(scan(b.get("term"), b.get("market", "CN")))
     if op in ("agent", "plan", "creative"):
         check(b.get("role") in ROLES, "请选择身份")
-        messages = creative_prompt(b) if op == "creative" else prompt(b, op == "agent")
+        messages = (
+            creative_prompt({**b, "live": True})
+            if op == "creative"
+            else prompt(b, op == "agent")
+        )
         if not config()["enabled"]:
             return error("Agent 未配置", 503)
         with connect() as db:
@@ -250,7 +278,7 @@ async def radar(request: Request, path: str):
             cap = (
                 3700000
                 if op in ("gallery", "automation")
-                else (710000 if op == "views" else 32768)
+                else (710000 if op in ("views", "scene") else 32768)
             )
             raw = await request.body()
             if len(raw) > cap:

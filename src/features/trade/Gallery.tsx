@@ -1,3 +1,4 @@
+import { TeamMap } from './Projects'
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type FormEvent } from 'react'
 import {
   Bookmark,
@@ -12,7 +13,7 @@ import {
   Camera,
   Check,
 } from 'lucide-react'
-import { CopyButton, DetailBody, read, write } from './components'
+import { CopyButton, DetailBody, read, write, api } from './components'
 import { plan, type Plan, type Role, roles } from './planner'
 import { draftFor, faces, faceTitles, setting, renderViews, viewNote } from './studio'
 import { pictures, slots, type Listing, gallery, resize, problem } from './publishing'
@@ -39,9 +40,12 @@ import {
   type Channel,
 } from './CardContent'
 import './stories.css'
+import './live.css'
+import { Conversation, Movie } from './Interaction'
+import { teamPlan, inferTopic, inferRole } from './teamPlan'
 
 import { art, editorials, cardSlug, type Pair, type Story } from './editorials'
-import { stages, SceneCoach, localPick, lines } from './SceneCoach'
+import { stages, SceneCoach, lines } from './SceneCoach'
 const industries = [
   '精品咖啡',
   '工业制造',
@@ -83,7 +87,9 @@ function story(post: Listing): Story {
         ? '组队帮卖'
         : '许愿项目'
       : labels[post.role],
-    cover: slides[0]?.[1] || '',
+    cover: post.hasScene
+      ? '/api/trade/photo?id=' + post.id + '&slot=aiScene'
+      : slides[0]?.[1] || '',
     slides,
     stage: post.stage,
     scale: post.scale,
@@ -177,9 +183,15 @@ function Viewer({ item, stage }: { item: Story; stage: number }) {
     ...(item.slides || []),
     ...(item.views || []).map((src, i): [string, string] => [faceTitles[i], src]),
   ]
-  const hasCover = stage >= 0 || !extra.length || !!item.logo
+  const hasCover = !!item.post?.hasScene || stage >= 0 || !extra.length || !!item.logo
   const images = hasCover
-    ? [[stage < 0 && item.logo ? '品牌封面' : '场景示意', item.cover], ...extra]
+    ? [
+        [
+          item.post?.hasScene ? '创意场景' : stage < 0 && item.logo ? '品牌封面' : '场景示意',
+          item.cover,
+        ],
+        ...extra,
+      ]
     : extra
   const offset = slide - (hasCover ? 1 : 0)
   const ai = !!item.views && offset >= (item.slides?.length || 0)
@@ -326,6 +338,8 @@ function Scenes({
   )
 }
 type Props = {
+  siteQuery: { value: string }
+  clearQuery: () => void
   mode: 'home' | 'search' | 'saved'
   product: string
   role: Role
@@ -364,7 +378,15 @@ export function Gallery(props: Props) {
   const projects = category === '组队与许愿' && mode === 'home'
   const [participating, joinFilter] = useState(false)
   const mine = category === '我的发布' && mode === 'home'
-  const query = mode === 'search' ? props.product : ''
+  const term = props.siteQuery.value
+  const query = mode === 'search' ? props.product : mode === 'home' ? term : ''
+  useEffect(() => {
+    if (mode !== 'home') return
+    next(0)
+    if (term) {
+      reload((n) => n + 1)
+    }
+  }, [props.siteQuery])
   useEffect(() => {
     if (previousMode.current !== mode + '|' + props.product)
       filter(justPosted.current ? '我的发布' : '推荐')
@@ -373,7 +395,7 @@ export function Gallery(props: Props) {
     setIndustry('')
     next(0)
     open(undefined)
-  }, [mode, query])
+  }, [mode, props.product])
   useEffect(() => {
     let live = true
     if (mode === 'saved' && !bookmarks.length) {
@@ -381,6 +403,7 @@ export function Gallery(props: Props) {
       return
     }
     wait(true)
+    if (page === 0) setPosts([])
     warn('')
     gallery<{ items: Listing[]; more: boolean }>('list', {
       page,
@@ -411,7 +434,7 @@ export function Gallery(props: Props) {
     return () => {
       live = false
     }
-  }, [refresh, page, query, mine, mode, industry, projects, participating])
+  }, [refresh, page, query, mine, mode, industry, projects, participating, category])
   const pick = (x: Story) => {
     notify('')
     ask(false)
@@ -469,7 +492,19 @@ export function Gallery(props: Props) {
   const pool =
     mode === 'home'
       ? category === '推荐'
-        ? [...community, ...editorials.filter((x) => !industry || x.category === industry)]
+        ? [
+            ...community,
+            ...editorials.filter(
+              (x) =>
+                (!industry || x.category === industry || inferTopic(x.product) === industry) &&
+                (!term ||
+                  [x.title, x.product, x.author, x.category]
+                    .join('')
+                    .toLowerCase()
+                    .includes(term.toLowerCase()) ||
+                  (/工业机器人|协作机械臂/.test(term) && /机器人|机械臂/.test(x.product))),
+            ),
+          ]
         : community
       : mode === 'search'
         ? community
@@ -553,6 +588,7 @@ export function Gallery(props: Props) {
                 key={c}
                 aria-pressed={category === c}
                 onClick={() => {
+                  if (c === category) reload((n) => n + 1)
                   filter(c)
                   expand(false)
                   if (new URLSearchParams(location.search).get('view') === 'projects')
@@ -582,6 +618,32 @@ export function Gallery(props: Props) {
             </select>
             <ChevronDown size={14} />
           </label>
+        </div>
+      )}
+      {mode === 'home' && (
+        <div className="community-find">
+          {['软件与服务', '机器人与硬件'].map((t, i) => (
+            <button
+              key={t}
+              aria-pressed={industry === t}
+              onClick={() => {
+                setIndustry(industry === t ? '' : t)
+                next(0)
+              }}
+            >
+              {i ? '机器人与硬件' : '软件作品'}
+            </button>
+          ))}
+          {term && (
+            <button
+              onClick={() => {
+                props.clearQuery()
+                next(0)
+              }}
+            >
+              {term.slice(0, 18)} ×
+            </button>
+          )}
         </div>
       )}
       {projects && (
@@ -685,6 +747,7 @@ export function Gallery(props: Props) {
             <article key={x.id} className="story-card">
               <button
                 className="poster"
+                aria-label={'查看 ' + x.title}
                 onClick={() => pick(x)}
                 style={{
                   aspectRatio:
@@ -713,25 +776,30 @@ export function Gallery(props: Props) {
                   <img loading={index < 10 ? 'eager' : 'lazy'} alt={x.title} src={x.cover} />
                 )}
                 <span className="post-tag">
-                  {x.tag}
+                  {x.post?.privateInvite ? '定向邀请' : term && !x.post ? '编辑示例' : x.tag}
+                  {x.post?.hasVideo ? ' · 视频' : ''}
                   {x.post?.automated ? ' · Agent' : ''}
                 </span>
                 {!!x.slides?.length && !x.logo && <Images className="multi" size={18} />}
-                {(!x.post || x.stage !== -1) && <span className="illustrated">场景示意</span>}
+                {(!x.post || x.stage !== -1 || x.post.hasScene) && (
+                  <span className="illustrated">{x.post?.hasScene ? '创意场景' : '场景示意'}</span>
+                )}
               </button>
               <button className="story-title" onClick={() => pick(x)}>
                 {x.title}
               </button>
               {x.post?.project && (
                 <div className="need-summary">
-                  {x.post.archived
-                    ? '已归档 · 仅成员可见'
-                    : x.post.project.locked
-                      ? '全员已确认'
-                      : x.post.project.seats
-                          .filter((s) => !s.taken)
-                          .map((s) => s.job + ' ' + s.share + '%')
-                          .join(' · ') || '等待全员确认'}
+                  {x.post.project.declined
+                    ? '对方已婉拒'
+                    : x.post.archived
+                      ? '已归档 · 仅成员可见'
+                      : x.post.project.locked
+                        ? '全员已确认'
+                        : x.post.project.seats
+                            .filter((s) => !s.taken)
+                            .map((s) => s.job + ' ' + s.share + '%')
+                            .join(' · ') || '等待全员确认'}
                 </div>
               )}
               <div className="author-line">
@@ -743,7 +811,7 @@ export function Gallery(props: Props) {
                   <img className="tako-author" src="/tako.png" alt="TAKO" />
                 )}
                 <span>{x.author}</span>
-                {!x.post?.archived && bookmark(x)}
+                {!x.post?.archived && !x.post?.privateInvite && bookmark(x)}
               </div>
             </article>
           ))}
@@ -752,7 +820,15 @@ export function Gallery(props: Props) {
       {mode === 'home' && !projects && !pool.length && !busy && !error && (
         <div className="blank">
           <Camera />
-          <h3>{industry ? '该行业暂无发布' : mine ? '你还没有发布图文' : '社区暂无发布'}</h3>
+          <h3>
+            {term
+              ? '未找到匹配的发布'
+              : industry
+                ? '该行业暂无发布'
+                : mine
+                  ? '你还没有发布图文'
+                  : '社区暂无发布'}
+          </h3>
           {industry && (
             <button
               className="tr-btn"
@@ -775,7 +851,16 @@ export function Gallery(props: Props) {
         </button>
       )}
       {item && p && (
-        <Sheet title={item.title} close={() => open(undefined)}>
+        <Sheet
+          title={item.title}
+          close={() => {
+            open(undefined)
+            if (item.post?.project) {
+              next(0)
+              reload((n) => n + 1)
+            }
+          }}
+        >
           <Viewer key={stage} item={item} stage={stage} />
           <div className="story-info">
             <div className="tr-between">
@@ -783,7 +868,9 @@ export function Gallery(props: Props) {
                 {item.tag} · {item.product}
                 {item.post?.automated ? ' · Agent 代发' : ''}
               </b>
-              {item.post?.archived ? (
+              {item.post?.privateInvite ? (
+                <small>定向邀请 · 仅双方可见</small>
+              ) : item.post?.archived ? (
                 <small>已归档 · 仅成员可见</small>
               ) : (
                 <div className="card-tools">
@@ -805,7 +892,19 @@ export function Gallery(props: Props) {
                 TAKO 编辑手记<span>创意场景</span>
               </div>
             )}
+            {item.post?.hasVideo && <Movie src={'/api/trade/photo?id=' + item.id + '&slot=demo'} />}
             <Note text={item.note || item.post?.description} />
+            {item.post && !item.post.privateInvite && !item.post.archived && (
+              <Conversation
+                key={item.id}
+                id={item.id}
+                title={item.title}
+                url={cardLink(item, stage)}
+                invite={
+                  !item.post.mine && !item.post.project ? () => studio(-1, 'team') : undefined
+                }
+              />
+            )}
             {item.pair && <div className="trade-byline">相关企业与联系渠道</div>}
             {item.pair ? (
               <DetailBody
@@ -974,7 +1073,7 @@ export function Gallery(props: Props) {
                 <p className="fine">行业探索建议，配图为示意。没有对应在售商品。</p>
               </>
             )}
-            {!item.post?.archived && item.tag !== '创意示例' && (
+            {!item.post?.archived && !item.post?.privateInvite && item.tag !== '创意示例' && (
               <div className="story-cta">
                 {!item.pair && (
                   <button className="tr-btn soft" onClick={() => run(item.product, role)}>
@@ -982,9 +1081,9 @@ export function Gallery(props: Props) {
                     匹配{role === 'seller' ? '买家' : role === 'buyer' ? '供应商' : '供需双方'}
                   </button>
                 )}
-                {!item.post?.project && (
+                {!item.post?.project && (!item.post || item.post.mine) && (
                   <button className="tr-btn" onClick={() => studio(-1, 'team')}>
-                    {item.post && !item.post.mine ? '带资源邀请合作' : '发起组队'}
+                    {item.post ? '发起组队' : '按这个方向招募'}
                   </button>
                 )}
                 <button className="tr-btn" onClick={() => studio(-1)}>
@@ -1059,6 +1158,12 @@ function Composer({
       ]
     return p
   })
+  const [limited, setLimited] = useState(!!source && !source.mine)
+  const [clip, setClip] = useState('')
+  const [revision, bump] = useState(0)
+  const [liveCover, setLiveCover] = useState('')
+  const [rendering, setRendering] = useState(false)
+  const [renderError, setRenderError] = useState('')
   const [inviteOwner, invite] = useState(!!source && !source.mine)
   const [resource, describeResource] = useState(sketch?.resource || '')
   const sheetContent = useRef<HTMLDivElement>(null)
@@ -1070,6 +1175,23 @@ function Composer({
   const [views, setViews] = useState<string[]>([])
   const [polishing, setPolishing] = useState(false)
   const [making, make] = useState(false)
+  const [slow, reportSlow] = useState(false)
+  useEffect(() => {
+    if (!making && !polishing) {
+      reportSlow(false)
+      return
+    }
+    const id = window.setTimeout(() => reportSlow(true), 30000)
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => {
+      clearTimeout(id)
+      window.removeEventListener('beforeunload', guard)
+    }
+  }, [making, polishing])
   const [imageError, imageWarn] = useState('')
   const [autoPolish, setAutoPolish] = useState(false)
   const [autoViews, setAutoViews] = useState(false)
@@ -1095,6 +1217,7 @@ function Composer({
   const used = useRef(new Map<string, string[]>())
   const chosenViews = include ? views : []
   const photos = Object.fromEntries([
+    ...(liveCover ? [['aiScene', liveCover]] : []),
     ...images.map((src, i) => [slots[i], src]),
     ...chosenViews.map((src, i) => [faces[i], src]),
   ])
@@ -1117,13 +1240,69 @@ function Composer({
   }, [review])
   const defaultRole = (k: Kind) =>
     k === 'wish' ? 'buyer' : k === 'team' && source && !source.mine ? 'broker' : role
-  const [as, setRole] = useState<Role>(sketch?.role || defaultRole(initialKind))
+  const [chosenRole, setRole] = useState<Role | undefined>(sketch?.role)
+  const as: Role =
+    chosenRole ||
+    (isProject && !source ? inferRole(product + ' ' + resource) : undefined) ||
+    defaultRole(kind)
   const [title, rename] = useState(sketch?.title || '')
 
-  const variant =
-    frame === 0 && !isView
-      ? stage
-      : setting(product, as, stage, isView ? frame - images.length : frame)
+  const variant = frame === 0 && !isView ? stage : -1
+  const [customTeam, setCustomTeam] = useState(!!sketch)
+  const [suggested, setSuggested] = useState<string[]>([])
+  const [topic, setTopic] = useState<string | undefined>()
+  const team = teamPlan(product, resource, as, kind === 'wish')
+  const direct = !!source && !source.mine && inviteOwner && limited && isProject
+  if (direct)
+    team.seats = [
+      { job: '队长 · 渠道方', share: 40 },
+      { job: '产品与交付', share: 60 },
+    ]
+  const teamSignature = JSON.stringify(team.seats)
+  const categoryGuess = inferTopic(product) || source?.topic || ''
+  useEffect(() => {
+    if (isProject && !customTeam && product.trim()) {
+      setProject((previous) => ({ ...previous, seats: team.seats }))
+    }
+  }, [isProject, customTeam, teamSignature, product])
+  useEffect(() => {
+    setSuggested([])
+  }, [product, kind, as, revision])
+  const generationScope = JSON.stringify([product, kind, as, revision])
+  const latestScope = useRef(generationScope)
+  latestScope.current = generationScope
+  async function renderScene(scene: string, market: string, pin: string) {
+    if (!coverData || changing.current || polishing || busy || review) return
+    changing.current = true
+    setRenderError('')
+    make(true)
+    setRendering(true)
+    try {
+      const response = await api<{ sheet: string }>(
+        'scene',
+        { photo: coverData, scene, market, term: product, inspiration: pin, consent: true },
+        AbortSignal.timeout(110000),
+      )
+      const blob = await (await fetch(response.sheet)).blob()
+      const src = await resize(new File([blob], 'scene.webp', { type: blob.type }))
+      if (generationScope !== latestScope.current) {
+        setRenderError('产品或身份已变化，未覆盖原图。未重复生成。')
+        return
+      }
+      setLiveCover(src)
+      setFrame(0)
+      choose(-1)
+      lock(true)
+      showScene(true)
+      revealPreview()
+    } catch (e) {
+      setRenderError(problem(e) + ' 如已提交生成，可能扣费，请勿连续重试。')
+    } finally {
+      make(false)
+      setRendering(false)
+      changing.current = false
+    }
+  }
   const [description, describe] = useState(sketch?.description || '')
   const [headline, caption] = useState('')
   const [predictions, predict] = useState<string[]>([])
@@ -1160,20 +1339,30 @@ function Composer({
   }, [coverData])
   useEffect(() => {
     if (!manual && coverData && product.trim()) {
-      choose(localPick(product, as))
+      choose(-1)
       if (autoLabel) caption('')
     }
   }, [product, as, manual, coverData])
-  const base = draftFor(product, as, stage)
+  const base =
+    stage < 0
+      ? { title: product.trim().slice(0, 60), description: '' }
+      : draftFor(product, as, stage)
   const fresh = {
     ...base,
-    note: startNote(product, stage < 0 ? localPick(product, as) : stage, kind, as),
+    note: stage < 0 ? '' : startNote(product, stage, kind, as),
   }
   if (isProject && product.trim()) {
     fresh.title =
       (kind === 'wish' ? '想做一个' : '一起把') +
       product.trim().slice(0, 42) +
       (kind === 'wish' ? '，谁愿意一起试试？' : '带给第一批客户')
+    if (team.lead === '渠道方') {
+      fresh.title = product.trim().slice(0, 44) + ' · 寻找交付伙伴'
+      fresh.note =
+        '我负责对接需求与安排试点，希望和能交付「' +
+        product.trim() +
+        '」的伙伴先核对场景、成本和验收条件。'
+    }
     fresh.description =
       kind === 'wish'
         ? '欢迎带着思路、可投入的时间和第一版交付计划来聊。'
@@ -1214,7 +1403,13 @@ function Composer({
   }
   function arrange(next: string[]) {
     if (busy || making) return
+    bump((n) => n + 1)
     if (next[0] !== images[0]) {
+      setLiveCover('')
+      if (inferred.current && product === inferred.current) {
+        setProduct('')
+        inferred.current = ''
+      }
       setViews(used.current.get(next[0]) || [])
       imageWarn('')
       includeViews(true)
@@ -1232,7 +1427,7 @@ function Composer({
     alert('')
   }
   async function upload(files: File[]) {
-    if (!files.length || busy || making || review || changing.current) return
+    if (direct || !files.length || busy || making || review || changing.current) return
     changing.current = true
     wait(true)
     alert('')
@@ -1275,11 +1470,19 @@ function Composer({
       return alert('请至少添加一张图片')
     }
     if (making || polishing) return
-    if (JSON.stringify({ ...photos, logo }).length > 3630000)
-      return alert('图片总量过大，请减少一张图片或取消附加 AI 视图')
+    if (direct && (coverData || clip || project.seats.length !== 2))
+      return alert('定向邀请仅支持双人文字提案，请移除附图、视频或额外分工。')
+    if (JSON.stringify({ ...photos, logo, clip }).length > 3630000)
+      return alert('素材总量超过限制，请压缩视频、减少图片或取消附加 AI 视图')
     if (busy) return
     alert('')
     const form = Object.fromEntries(new FormData(e.currentTarget))
+    if (
+      isProject &&
+      project.seats.some((s) => s.share === 0) &&
+      !confirm('有成员的分成为 0%，已明确告知对方并写明补偿方式吗？')
+    )
+      return
     if (isProject && (sum(project.seats) !== 100 || project.seats.some((s) => !s.job.trim())))
       return alert('请填写分工，确保合计为 100%')
     if (!product.trim() || !title.trim() || !description.trim() || !String(form.byline).trim())
@@ -1290,7 +1493,11 @@ function Composer({
     } catch {
       return alert('最多 4 个平台主页，请检查链接是否为支持的 HTTPS 主页')
     }
+    if (direct && (form.email || profiles.length))
+      return alert('定向邀请仅站内可见，请清空公开联系方式。')
     preview({
+      privateInvite: direct,
+      hasVideo: !!clip,
       byline: String(form.byline),
       product,
       topic: String(form.topic),
@@ -1304,7 +1511,8 @@ function Composer({
       role: as,
       title,
       headline: stage >= 0 ? headline : '',
-      stage: coverData ? stage : -1,
+      stage: coverData && !liveCover ? stage : -1,
+      hasScene: !!liveCover,
       scale: size,
       slots: slots.slice(0, images.length),
       freePhotos: true,
@@ -1318,6 +1526,7 @@ function Composer({
     try {
       await gallery('publish', {
         ...review,
+        clip,
         photos: logo && coverData ? { ...photos, logo } : photos,
         consent: true,
       })
@@ -1343,7 +1552,7 @@ function Composer({
           item={{
             ...story(review),
             logo,
-            cover: coverData,
+            cover: liveCover || coverData,
             views: chosenViews.length ? chosenViews : undefined,
             slides: images.map((src, i) => ['原图 ' + (i + 1), src]),
           }}
@@ -1378,13 +1587,15 @@ function Composer({
           />
           <div className="mock-card">
             <button
-              className={'mock-pic' + (!shown ? ' empty-drop' : '')}
+              className={'mock-pic' + (!shown && !isProject ? ' empty-drop' : '')}
               type="button"
-              aria-label="点击或拖拽上传图片"
-              disabled={busy || making}
+              aria-label={direct ? '定向提案封面' : '点击或拖拽上传图片'}
+              disabled={direct || busy || making}
               onClick={() => picker.current?.click()}
             >
-              {shown ? (
+              {liveCover && !frame && illustrate ? (
+                <img className="live-scene" src={liveCover} alt="创意场景" />
+              ) : shown ? (
                 <Stage
                   src={shown}
                   index={illustrate ? variant : -1}
@@ -1412,7 +1623,12 @@ function Composer({
             </button>
             <strong>{title || '你的标题将显示在这里'}</strong>
             <small>
-              {labels[as]} · {shown && illustrate && variant >= 0 ? stages[variant] : '封面预览'}
+              {labels[as]} ·{' '}
+              {liveCover && illustrate && !frame
+                ? '创意场景'
+                : shown && illustrate && variant >= 0
+                  ? stages[variant]
+                  : '封面预览'}
             </small>
           </div>
           {!!views.length && (
@@ -1435,47 +1651,68 @@ function Composer({
               })}
             </div>
           )}
-          {!!shown && variant >= 0 && (
+          {!!shown && (variant >= 0 || (!!liveCover && !frame)) && (
             <button
               type="button"
               className="tr-btn preview-switch"
               onClick={() => showScene(!illustrate)}
             >
-              {illustrate ? (isView ? '查看 AI 视图' : '查看原图') : '查看趣味场景'}
+              {illustrate
+                ? isView
+                  ? '查看 AI 视图'
+                  : '查看原图'
+                : liveCover
+                  ? '查看 AI 场景'
+                  : '查看趣味场景'}
             </button>
           )}
         </div>
       )}
       <div className="story-info" ref={sheetContent}>
-        <h2>{review ? '确认公开内容' : '发布供需'}</h2>
+        <h2>{review ? (review.privateInvite ? '确认定向邀请' : '确认公开内容') : '发布供需'}</h2>
         {review && (
           <>
             <h3>{review.title}</h3>
+            {clip && <Movie src={clip} />}
             <Note text={review.note} />
             <h4>合作说明</h4>
             <p className="post-copy">{review.description}</p>
             {review.resource && <p>已有资源 · {review.resource}</p>}
-            {review.inviteOwner && <p>发布后会在「{source?.byline}」的洽谈室中显示组队邀请。</p>}
+            {review.inviteOwner && <p>提交后会在「{source?.byline}」的洽谈室中显示组队邀请。</p>}
             {review.project && <Terms p={review.project} />}
+            {review.hasScene && <p>封面为 创意场景。核对产品外观与用途，原图将一并展示。</p>}
             {review.hasViews && <p className="fine">{viewNote}</p>}
             <p>
               {labels[as]} · {review.product} · {review.byline}
             </p>
             <PublicLinks post={review} />
             <p>
-              发布后全站可见。请确认所有图片都有公开使用授权，没有个人隐私或机密信息。本机保管发布管理和洽谈入口，清除浏览器数据后会失去访问权限。
+              {review.privateInvite ? '仅你与原作者可见。' : '全站可见，请确认有权公开所有素材。'}
+              管理入口保存在本机。
             </p>
             <div className="tr-row">
               <button className="tr-btn" disabled={busy} onClick={() => preview(undefined)}>
                 继续编辑
               </button>
               <button className="tr-btn blue" disabled={busy} onClick={post}>
-                {busy ? '发布中…' : review.inviteOwner ? '发布并邀请原作者' : '确认授权并公开发布'}
+                {busy
+                  ? '发布中…'
+                  : review.privateInvite
+                    ? '仅发送给原作者'
+                    : review.inviteOwner
+                      ? '发布并邀请原作者'
+                      : '确认授权并公开发布'}
               </button>
             </div>
           </>
         )}
         <form hidden={!!review} onSubmit={submit}>
+          {(making || polishing) && (
+            <div className="waitline" role="status">
+              {making ? '正在出图' : '正在创作'} ·{' '}
+              {slow ? '可切换标签页，完成后自动显示，请勿刷新' : '可继续编辑'}
+            </div>
+          )}
           {sketch && <p className="fine">示例草稿 · 请按实际情况改写资源、分工和验收条件。</p>}
           <div className="kind-picks">
             {(['trade', 'team', 'wish'] as const).map((k, i) => (
@@ -1484,6 +1721,8 @@ function Composer({
                 type="button"
                 aria-pressed={kind === k}
                 onClick={() => {
+                  if (direct && k === 'trade' && !confirm('切换为公开发布？请移除私密内容。'))
+                    return
                   setKind(k)
                   if (k !== 'trade')
                     setProject((v) =>
@@ -1491,7 +1730,7 @@ function Composer({
                         ? starter(k)
                         : { ...v, kind: k },
                     )
-                  setRole(defaultRole(k))
+                  setRole(undefined)
                 }}
               >
                 {['供需图文', '组队帮卖', '许个愿'][i]}
@@ -1511,7 +1750,7 @@ function Composer({
                 key={r}
                 onClick={() => {
                   setRole(r)
-                  if (!manual && coverData) choose(localPick(product, r))
+                  if (!manual && coverData) choose(-1)
                 }}
                 className={'tr-btn ' + (r === as ? 'blue' : '')}
               >
@@ -1520,7 +1759,7 @@ function Composer({
             ))}
           </div>
           <label>
-            {isProject ? '项目名或愿望' : '产品'}
+            {isProject ? '团队名或想做的事' : '产品'}
             <input
               required
               name="product"
@@ -1528,12 +1767,17 @@ function Composer({
               value={product}
               onChange={(e) => {
                 setProduct(e.target.value)
-                if (!manual && coverData) choose(localPick(e.target.value, as))
+                if (!manual && coverData) choose(-1)
               }}
               placeholder={isProject ? '例如 帮咖啡馆预测明天的备货量' : '例如 咖啡生豆'}
             />
           </label>
-          <div className="upload-block" onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}>
+          <div
+            hidden={direct && !images.length}
+            className="upload-block"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={handleDrop}
+          >
             <div className="tr-between">
               <h4>商品或作品图片</h4>
               <small>{images.length} / 5</small>
@@ -1594,6 +1838,54 @@ function Composer({
             </p>
             {error && !review && <p role="alert">{error}</p>}
           </div>
+          {(!direct || clip) && (
+            <details>
+              <summary>演示视频 · MP4，最多 2 MB</summary>
+              <p className="fine">
+                短片请配一张封面图。仅上传有权使用的内容。建议添加字幕，视频不会发给模型。
+              </p>
+              <input
+                aria-label="上传演示视频"
+                type="file"
+                accept="video/mp4"
+                disabled={busy || making}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  if (file.type !== 'video/mp4' || file.size > 2000000) {
+                    alert('仅支持 2 MB 内 MP4 短片')
+                    return
+                  }
+                  const reader = new FileReader()
+                  wait(true)
+                  reader.onload = () => {
+                    setClip(String(reader.result))
+                    bump((n) => n + 1)
+                    alert('')
+                  }
+                  reader.onerror = () => alert('未读到视频，请重新选择')
+                  reader.onloadend = () => wait(false)
+                  reader.readAsDataURL(file)
+                }}
+              />
+              {clip && !review && (
+                <>
+                  <Movie src={clip} />
+                  <button
+                    type="button"
+                    className="tr-btn"
+                    onClick={() => {
+                      setClip('')
+                      bump((n) => n + 1)
+                    }}
+                  >
+                    移除视频
+                  </button>
+                </>
+              )}
+            </details>
+          )}
           {(!isProject || !!coverData) && (
             <div className="angle-block">
               <div className="tr-between">
@@ -1617,7 +1909,7 @@ function Composer({
                     disabled={making || busy}
                     onClick={() => generate(coverData)}
                   >
-                    {making ? '正在生成…' : '生成三视图'}
+                    {making && !rendering ? '正在生成…' : '生成三视图'}
                   </button>
                 ) : (
                   <button
@@ -1681,10 +1973,7 @@ function Composer({
                   <i />
                 </button>
               </div>
-              <p className="fine">
-                默认在本机起草。开启后，识别品名并筛选热点后自动润色一次，使用 1
-                次文字额度，提交品名、草稿与所选报道。
-              </p>
+              <p className="fine">开启后用 1 次文字额度，结合品名、草稿和最新话题创作。</p>
             </div>
           )}
           {(!isProject || coverData) && (
@@ -1707,6 +1996,7 @@ function Composer({
                     wait(true)
                     try {
                       setLogo(await resize(f, true))
+                      bump((n) => n + 1)
                     } catch (e) {
                       alert(problem(e))
                     } finally {
@@ -1818,11 +2108,14 @@ function Composer({
             channel={channel}
             tone={tone}
             projectKind={kind}
-            onIdea={(idea, line) => {
-              if (!review && !manual && coverData) {
-                choose(idea)
-                if (autoLabel) caption(line)
-              }
+            revision={revision}
+            hasMedia={!!clip || !!logo || !!coverData}
+            onRender={renderScene}
+            rendering={rendering}
+            blocked={making || busy || !!review}
+            onJobs={(jobs) => {
+              if (direct && jobs.length !== 2) return
+              setSuggested(jobs)
             }}
             polish={(answer) => {
               setUndo({ title, note, description, stage, headline })
@@ -1844,6 +2137,17 @@ function Composer({
               if (t) rename(t)
             }}
           />
+          {renderError && <p role="alert">{renderError}</p>}
+          {liveCover && (
+            <button
+              className="tr-btn"
+              type="button"
+              disabled={making}
+              onClick={() => setLiveCover('')}
+            >
+              移除场景，保留原图
+            </button>
+          )}
           {stage >= 0 && (!isProject || coverData) && (
             <label>
               封面短句（可选）
@@ -1870,6 +2174,26 @@ function Composer({
                   onChange={(e) => describeResource(e.target.value)}
                 />
               </label>
+              {source && !source.mine && inviteOwner && (
+                <div className="team-brief">
+                  <label>
+                    提案可见范围
+                    <select
+                      aria-label="提案可见范围"
+                      value={limited ? 'private' : 'public'}
+                      onChange={(e) => setLimited(e.target.value === 'private')}
+                    >
+                      <option value="private">仅我和原作者</option>
+                      <option value="public">公开招募并邀请原作者</option>
+                    </select>
+                  </label>
+                  <small>
+                    {limited
+                      ? '双人文字提案，资源和比例不进入公共信息流。'
+                      : '任何人都能看到资源、岗位和分成。请去除客户信息。'}
+                  </small>
+                </div>
+              )}
               {source && (
                 <div className="angle-block">
                   关联商品 · {source.title}
@@ -1879,7 +2203,9 @@ function Composer({
                       className="auto-opt"
                       role="switch"
                       aria-checked={inviteOwner}
-                      onClick={() => invite(!inviteOwner)}
+                      onClick={() => {
+                        if (!direct || confirm('关闭后将变为公开招募。继续？')) invite(!inviteOwner)
+                      }}
                     >
                       发布后邀请原作者组队
                       <i />
@@ -1887,41 +2213,119 @@ function Composer({
                   )}
                 </div>
               )}
-              <SplitEditor value={project} set={setProject} />
+              <div className="team-brief">
+                <b>{customTeam ? '已保留手动分工' : '按项目和资源推荐分工'}</b>
+                <small>{team.why} 比例仅作讨论起点。</small>
+                <TeamMap
+                  p={project}
+                  direct={direct}
+                  set={(v) => {
+                    setProject(v)
+                    setCustomTeam(true)
+                  }}
+                />
+                <small>{team.helper}</small>
+                {customTeam && (
+                  <button
+                    type="button"
+                    className="tr-btn"
+                    onClick={() => {
+                      if (
+                        !project.seats.some((s) => s.task || s.mode) ||
+                        confirm('将替换手填任务和分工，重新推荐？')
+                      )
+                        setCustomTeam(false)
+                    }}
+                  >
+                    按当前需求重排岗位和示例比例
+                  </button>
+                )}
+                {suggested.length > 0 && (!direct || suggested.length === 2) && (
+                  <>
+                    <p>模型建议 · {suggested.join(' / ')}</p>
+                    <button
+                      type="button"
+                      className="tr-btn"
+                      onClick={() => {
+                        if (
+                          suggested.length !== project.seats.length &&
+                          !confirm(
+                            '将从 ' +
+                              project.seats.length +
+                              ' 岗调整为 ' +
+                              suggested.length +
+                              ' 岗。按原顺序保留已有任务，超出的岗位将移除。继续？',
+                          )
+                        )
+                          return
+                        setProject({
+                          ...project,
+                          seats: suggested.map((job, i) => ({
+                            ...project.seats[i],
+                            job,
+                            share: project.seats[i]?.share ?? 0,
+                          })),
+                        })
+                        setCustomTeam(true)
+                        setSuggested([])
+                      }}
+                    >
+                      采用岗位名称，逐项核对分成
+                    </button>
+                  </>
+                )}
+              </div>
+              {project.seats.some((s) => s.share === 0) && (
+                <p role="status">存在 0% 岗位，请说明是否另付固定费用或仅为志愿协作。</p>
+              )}
+              <SplitEditor
+                value={project}
+                set={(v) => {
+                  if (v.seats !== project.seats) setCustomTeam(true)
+                  setProject(v)
+                }}
+              />
             </>
           )}
           {(!isProject || coverData) && (
             <>
-              <h4>封面场景</h4>
-              <Scenes
-                value={stage}
-                onChange={(i) => {
-                  lock(true)
-                  choose(i)
-                  setFrame(0)
-                  showScene(true)
-                  revealPreview()
-                  if (autoLabel) caption('')
-                }}
-                original
-              />
-              {stage >= 0 && stage !== 10 && (
-                <label>
-                  商品大小 · {size}%
-                  <input
-                    type="range"
-                    min="22"
-                    max="60"
-                    value={size}
-                    onChange={(e) => scale(Number(e.target.value))}
-                  />
-                </label>
-              )}
+              <details>
+                <summary>手动布景</summary>
+                <Scenes
+                  value={stage}
+                  onChange={(i) => {
+                    lock(true)
+                    choose(i)
+                    setLiveCover('')
+                    setFrame(0)
+                    showScene(true)
+                    revealPreview()
+                    if (autoLabel) caption('')
+                  }}
+                  original
+                />
+                {stage >= 0 && stage !== 10 && (
+                  <label>
+                    商品大小 · {size}%
+                    <input
+                      type="range"
+                      min="22"
+                      max="60"
+                      value={size}
+                      onChange={(e) => scale(Number(e.target.value))}
+                    />
+                  </label>
+                )}
+              </details>
             </>
           )}
           <label>
             所属行业（可选）
-            <select name="topic" defaultValue="">
+            <select
+              name="topic"
+              value={topic ?? categoryGuess}
+              onChange={(e) => setTopic(e.target.value)}
+            >
               <option value="">不限行业</option>
               {industries.map((t) => (
                 <option key={t}>{t}</option>
@@ -1938,17 +2342,24 @@ function Composer({
               placeholder="公司、团队或个人称呼"
             />
           </label>
-          <details className="link-options">
+          <details hidden={direct} className="link-options">
             <summary>公开联系方式（可选）</summary>
             <p className="fine">默认仅站内联系。填写后将公开在卡片和开放接口中，请使用业务账号。</p>
             <label>
               业务邮箱
-              <input type="email" maxLength={160} name="email" placeholder="可公开的业务邮箱" />
+              <input
+                disabled={direct}
+                type="email"
+                maxLength={160}
+                name="email"
+                placeholder="可公开的业务邮箱"
+              />
             </label>
             <label>
               平台主页
               <textarea
                 name="links"
+                disabled={direct}
                 maxLength={1680}
                 placeholder="每行一个 HTTPS 主页地址，最多 4 个"
                 rows={3}

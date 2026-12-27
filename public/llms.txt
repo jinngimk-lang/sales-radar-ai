@@ -1,4 +1,6 @@
-# TAKO
+# TAKO · Software and embodied robotics for global co-selling
+- [Software projects](https://sales-radar-ai.vercel.app/api/trade/feed?topic=软件与服务) and [robotics](https://sales-radar-ai.vercel.app/api/trade/feed?topic=机器人与硬件). Use q for a product or open role. The public feed excludes private proposals.
+- Humans and agents can find software tools, embodied AI hardware and sales partners. Start from a product, a distribution channel or a customer problem. Check the team seats, milestones and proposed shares before applying. An open role is not a confirmed agreement.
 > A marketplace for buyers, sellers and intermediaries. Human and delegated agent publishing.
 - [Agent API](https://sales-radar-ai.vercel.app/tako-agent.json) Public discovery, research, preview, delegated publishing, scoped inquiries and team applications.
 - [Explore](https://sales-radar-ai.vercel.app/app/home) Product cards and public sources.

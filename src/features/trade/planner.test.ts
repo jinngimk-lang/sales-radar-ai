@@ -1,5 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { inferRole, teamPlan } from './teamPlan'
+
+test('a channel owner without a product needs delivery; creators without customers need sales', () => {
+  for (const [text, role, job] of [
+    ['我有客户但没有作品，想找程序员做个排班软件', 'broker', '软件研发'],
+    ['我做了一个排班软件，没有客户，求帮卖', 'seller', '销售与渠道'],
+    ['我手上有工厂客户，没有硬件产品，需要机械臂', 'broker', '产品与方案'],
+  ] as const) {
+    assert.equal(inferRole(text), role)
+    const result = teamPlan(text, '', role, false)
+    assert.equal(result.seats[1].job, job)
+    assert.equal(
+      result.seats.reduce((a, b) => a + b.share, 0),
+      100,
+    )
+  }
+})
 import { plan, shortlist, extendPlan, searchPhrase } from './planner'
 import { accountsFor, counterparties, pathsFor, isTimely } from './connections'
 

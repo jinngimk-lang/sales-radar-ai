@@ -1,0 +1,317 @@
+.trade .composer .mock-card .mock-pic:has(.project-cover) {
+  position: relative;
+  aspect-ratio: 4/5;
+  padding: 0;
+}
+.trade .composer .mock-card .mock-pic > .project-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+}
+.trade .composer .mock-card .mock-pic > .project-cover strong {
+  font-size: clamp(17px, 10cqw, 37px);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.trade .composer .mock-pic:has(.project-cover):after {
+  content: none;
+}
+.trade .coach details {
+  width: 100%;
+  margin-top: 6px;
+}
+.trade .coach summary {
+  cursor: pointer;
+  line-height: 1.65;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.trade .trend-option {
+  padding: 9px 0;
+  border-bottom: 1px solid #ddd;
+  display: grid;
+  gap: 3px;
+}
+.trade .coach .trend-option button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  border-radius: 8px;
+  line-height: 1.6;
+  padding: 8px 10px;
+}
+.trade .trend-option a,
+.trade .coach a {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #165c62;
+}
+.trade .team-brief,
+.trade .visual-brief {
+  padding: 14px;
+  border: 1px solid #dfdfdf;
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  background: white;
+  line-height: 1.6;
+}
+.trade .team-brief small {
+  color: #52545b;
+  line-height: 1.65;
+}
+.trade .team-brief p {
+  margin: 0;
+}
+.trade .team-brief .roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: stretch;
+}
+.trade .team-brief .roster span {
+  background: #f4f5f6;
+  padding: 9px;
+  border-radius: 9px;
+  display: grid;
+  flex: 1;
+  min-width: 100px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.trade .team-brief .roster span:first-child {
+  background: #fff0e8;
+}
+.trade .split-form .split-row {
+  grid-template-columns: minmax(0, 1fr) 67px auto 36px;
+}
+.trade .split-form .split-row:not(:has(button)) {
+  grid-template-columns: minmax(0, 1fr) 67px auto;
+}
+.trade .share-map > div:not(.split-bar) {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.trade .share-map .job-task {
+  flex-basis: 100%;
+  white-space: normal;
+  line-height: 1.6;
+}
+.trade .composer .mock-pic > img.live-scene {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.trade .composer .team-brief button {
+  white-space: normal;
+  height: auto;
+  min-height: 34px;
+}
+.trade .composer .coach .visual-brief {
+  margin-top: 10px;
+}
+.trade .composer .coach .visual-brief textarea {
+  min-height: 86px;
+}
+.trade .composer .coach .news-hooks {
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+}
+.trade .composer .coach .news-hooks > div {
+  width: 100%;
+  font-size: 13px;
+}
+.trade .composer .coach .news-hooks > details {
+  min-width: 0;
+}
+.trade .composer .coach .news-hooks summary {
+  font-size: 13px;
+}
+.trade .composer .coach .news-hooks[aria-busy='true'] {
+  opacity: 0.8;
+}
+.trade .composer .coach .news-hooks details[open] {
+  max-height: 315px;
+  overflow: auto;
+}
+.trade .composer .tr-btn {
+  overflow-wrap: anywhere;
+}
+
+.trade .talk {
+  border-block: 1px solid #e7e8eb;
+  padding: 12px 0;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.trade .talk .tr-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trade .talk .tr-row button {
+  min-height: 36px;
+  padding-inline: 12px;
+}
+.trade .talk .tr-row button[aria-pressed='true'] {
+  background: #fff0ec;
+  color: #b03e21;
+}
+.trade .talk .reply {
+  padding-block: 8px;
+  border-bottom: 1px solid #eee;
+  font-size: 14px;
+}
+.trade .talk .text-link {
+  margin-right: 12px;
+}
+.trade .talk form,
+.trade .team-brief form {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.trade .talk input,
+.trade .talk textarea,
+.trade .team-brief input,
+.trade .team-brief select {
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  background: white;
+}
+.trade .team-brief label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.trade .composer summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.trade .team-tree {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  position: relative;
+  isolation: isolate;
+}
+.trade .team-tree button {
+  border-radius: 12px;
+  border: 1px solid #d8dce2;
+  padding: 12px 8px;
+  background: white;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  align-content: center;
+  line-height: 1.4;
+  color: #222;
+  overflow-wrap: anywhere;
+  position: relative;
+}
+.trade .team-tree button:first-child {
+  width: 62%;
+  grid-column: 1/-1;
+  justify-self: center;
+  margin-bottom: 8px;
+}
+.trade .team-tree button[aria-pressed='true'] {
+  border-color: #dd5d35;
+  background: #fff6ef;
+  box-shadow: 0 0 0 2px #e65e3112;
+}
+.trade .team-tree button strong {
+  font-variant-numeric: tabular-nums;
+  color: #ae3818;
+  font-size: 17px;
+}
+.trade .team-tree button:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  height: 13px;
+  border-left: 1px solid #c7cbd0;
+  z-index: -1;
+}
+.trade .team-tree button:first-child:after {
+  top: 100%;
+  height: 9px;
+}
+.trade .team-tree button:nth-child(2):before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  width: calc(100% + 15px);
+  border-top: 1px solid #c7cbd0;
+  z-index: -1;
+}
+.trade .team-tree button:nth-child(2):last-child {
+  grid-column: 1/-1;
+  justify-self: center;
+  width: 65%;
+}
+.trade .team-tree button:nth-child(2):last-child:before {
+  display: none;
+}
+.trade .seat-box {
+  display: grid;
+  gap: 8px;
+  background: #f6f7f9;
+  border-radius: 12px;
+  padding: 10px;
+}
+.trade .waitline {
+  position: sticky;
+  top: 0;
+  background: #172621;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 10px;
+  z-index: 4;
+  font-size: 13px;
+}
+.trade .composer details[hidden] {
+  display: none;
+}
+.trade .composer .split-row button {
+  min-width: 32px;
+  min-height: 36px;
+}
+.trade .community-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 18px;
+}
+.trade .community-find button {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 26px;
+  white-space: nowrap;
+  background: #f5f5f6;
+}
+.trade .community-find button[aria-pressed='true'] {
+  background: #202224;
+  color: white;
+}
+.trade .community-find button:hover {
+  background: #d94b22;
+  color: white;
+}
+.trade .composer [hidden] {
+  display: none !important;
+}

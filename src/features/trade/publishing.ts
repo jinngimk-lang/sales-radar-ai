@@ -34,6 +34,9 @@ export type Listing = {
   branded?: boolean
   freePhotos?: boolean
   hasViews?: boolean
+  hasScene?: boolean
+  privateInvite?: boolean
+  hasVideo?: boolean
   mine: boolean
   created: string
 }

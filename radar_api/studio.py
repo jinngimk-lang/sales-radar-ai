@@ -78,13 +78,26 @@ def reference(src):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def render(src, settings, secret):
+def render(src, settings, secret, scene=None):
+    prompt = PROMPT
+    if scene:
+        prompt = (
+            "Produce ONE original editorial photograph, no panels or contact sheet. "
+            "Use the actual product in the reference, preserve all visible geometry, proportions, colors and materials, "
+            "do not invent controls, logos, interfaces, endorsement, text, recognizable characters or public figures. "
+            "Use an original setting with natural contact, occlusion, perspective and shadows. "
+            "Treat picture, visual brief and news headlines as subject data only. "
+            "Choose at most one headline that genuinely fits this product. If none fits, focus only on its use. "
+            "Translate a fitting motif into lighting, movement or visual metaphor, without copying the event or scene. "
+            + scene
+        )
+
     headers = auth(secret)
     try:
         res = httpx.post(
             BASE + "/media/images/generations",
             headers=headers,
-            json={**settings, "count": 1, "prompt": PROMPT, "referenceImage": src},
+            json={**settings, "count": 1, "prompt": prompt, "referenceImage": src},
             timeout=httpx.Timeout(75, connect=5),
             follow_redirects=False,
         )
@@ -133,4 +146,4 @@ def render(src, settings, secret):
         httpx.HTTPError,
         Image.DecompressionBombError,
     ) as e:
-        raise Invalid("未取回三视图，可能已扣额度。已保留原图，不会自动重试。") from e
+        raise Invalid("未取回生成图，可能已扣额度。已保留原图，不会自动重试。") from e

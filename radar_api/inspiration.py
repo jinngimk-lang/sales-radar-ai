@@ -7,23 +7,15 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from functools import lru_cache
+from uuid import uuid4
+from urllib.parse import urlencode
+from datetime import timezone
 from urllib.parse import urlparse
 
 import httpx
 
 from .rooms import field
 
-feeds = {
-    "体育": "https://feeds.bbci.co.uk/sport/rss.xml",
-    "商业": "https://feeds.bbci.co.uk/news/business/rss.xml",
-    "科技": "https://feeds.bbci.co.uk/news/technology/rss.xml",
-    "影视": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
-    "动漫": "https://news.google.com/rss/search?q=anime+when:7d&hl=en-US&gl=US&ceid=US:en",
-    "航天": "https://www.nasa.gov/feed/",
-    "网络文化": "https://news.google.com/rss/search?q=viral+meme+when:7d&hl=en-US&gl=US&ceid=US:en",
-    "时事": "https://feeds.bbci.co.uk/news/world/rss.xml",
-}
 links = [
     (
         "人工智能|应用|助手|软件|SaaS|app|AI|网站|独立开发|数字产品|创作|短片|剪辑|设计作品|视频|插画|摄影",
@@ -104,16 +96,6 @@ bad = re.compile(
 )
 
 
-@lru_cache(maxsize=24)
-def fetch(name, window):
-    try:
-        r = httpx.get(feeds[name], timeout=4, follow_redirects=False)
-        r.raise_for_status()
-        return parse(r.content[:1750000], name, time.time())
-    except (ValueError, httpx.HTTPError, ET.ParseError):
-        return []
-
-
 def parse(content, name, now):
     if b"<!ENTITY" in content or b"<!DOCTYPE" in content:
         return []
@@ -132,7 +114,13 @@ def parse(content, name, now):
                 continue
             if not url.startswith("https://") or not any(
                 host == h or host.endswith("." + h)
-                for h in ["bbc.com", "bbc.co.uk", "nasa.gov", "news.google.com"]
+                for h in [
+                    "bbc.com",
+                    "bbc.co.uk",
+                    "nasa.gov",
+                    "news.google.com",
+                    "trends.google.com",
+                ]
             ):
                 continue
             result.append(
@@ -263,13 +251,159 @@ def matches(product, items):
     return results[:3]
 
 
-def scan(product):
-    term = field(product, 70)
-    with ThreadPoolExecutor(max_workers=7) as pool:
-        lists = list(pool.map(lambda k: fetch(k, int(time.time() // 900)), feeds))
-    items = [i for group in lists for i in group]
+# Public, topic-only requests. No user text, photo, contact, or private draft
+# is interpolated into any publisher query.
+MARKETS = {
+    "CN": (
+        "zh-CN",
+        "zh-Hans",
+        [
+            "热梗 OR 爆梗 OR 流行语",
+            "电影热映 OR 影院上映 OR 电影首映 OR 电影票房",
+            "新番 OR 动漫更新 OR 动画电影 OR 动漫人气",
+            "机器人 OR 软件发布",
+        ],
+    ),
+    "HK": (
+        "zh-HK",
+        "zh-Hant",
+        ["迷因 OR 熱梗", "上映 OR 戲院", "新番 OR 動漫", "機械人 OR 軟件"],
+    ),
+    "JP": (
+        "ja",
+        "ja",
+        [
+            "ミーム OR 流行語",
+            "映画公開 OR 上映中",
+            "アニメ OR 新番組",
+            "ロボット OR ソフトウェア",
+        ],
+    ),
+    "US": (
+        "en-US",
+        "en",
+        [
+            "viral meme OR internet trend",
+            "in theaters OR box office",
+            "anime OR manga premiere",
+            "robotics OR software launch",
+        ],
+    ),
+}
+SENSITIVE = re.compile(
+    "轻生|打死|致死|遇害|虐待|恐袭|恐怖袭击|轰炸|坠亡|火灾|袭击|暴雨预警|灾区|病逝|身亡|坠机|性侵|失踪|枪击|遭袭|屠杀|逝世|重病|死去|人身事故|伤亡|灾难|遇难|死亡|自杀|爆炸|袭击|战事|丑闻|逮捕|暴力|受害|地震|台風|災害|事故|殺人|訃報|戦争|被害|悲剧|空难"
+)
+
+
+def sources(market):
+    hl, language, queries = MARKETS[market]
+    common = dict(hl=hl, gl=market, ceid=market + ":" + language)
+    search = {
+        label: "https://news.google.com/rss/search?"
+        + urlencode({**common, "q": "(" + q + ") when:2d"})
+        for label, q in zip(("热梗", "院线", "动漫", "科技"), queries)
+    }
     return {
-        "available": [k for k, v in zip(feeds, lists) if v],
-        "checked": len(items),
-        "items": matches(term, items),
+        **search,
+        "新闻": "https://news.google.com/rss?" + urlencode(common),
+        "热搜": "https://trends.google.com/trending/rss?geo=" + market,
+        "国际文娱": "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+        "国际科技": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    }
+
+
+def relevant(category, title):
+    if (
+        SENSITIVE.search(title)
+        or re.search(
+            r"\b(?:kill(?:ed|s|ing)?|death|died|dead|bombing|war|attack|shooting|suicide|disaster|crash|abuse|massacre|earthquake|victim|flood|murder|rape|terror|funeral|explosion|tragedy)\b",
+            title,
+            re.I,
+        )
+        or re.search(
+            r"代理拿货|批发|招商加盟|供货厂家|化妆品|祛斑|瘦身|研报|荐股|酒店值得|点击领取|博彩",
+            title,
+        )
+    ):
+        return False
+    rules = {
+        "院线": r"电影|電影|影院|戲院|映画|上映|theat(?:er|re)|box office|cinema|film",
+        "动漫": r"新番|动漫|动画|動畫|動漫|漫画|アニメ|anime|manga",
+        "热梗": r"梗|迷因|流行[语語]|ミーム|meme|viral|trend",
+    }
+    return category not in rules or bool(re.search(rules[category], title, re.I))
+
+
+def pull_live(category, url, now):
+    try:
+        with httpx.stream(
+            "GET",
+            url,
+            timeout=httpx.Timeout(4, connect=3),
+            follow_redirects=False,
+            headers={"Cache-Control": "no-cache", "Pragma": "no-cache"},
+        ) as res:
+            res.raise_for_status()
+            data = bytearray()
+            for chunk in res.iter_bytes():
+                data.extend(chunk)
+                if len(data) > 1750000:
+                    return []
+        rows = parse(bytes(data), category, now)
+        return [
+            r
+            for r in rows
+            if relevant(category, r["title"])
+            and 0 <= now - datetime.fromisoformat(r["date"]).timestamp() <= 48 * 3600
+        ]
+    except (ValueError, httpx.HTTPError, ET.ParseError, OverflowError):
+        return []
+
+
+def scan(product, market="CN"):
+    from .rooms import check
+
+    term = field(product, 70)
+    check(isinstance(market, str) and market in MARKETS, "请选择支持的热点地区")
+    channels = sources(market)
+    now = time.time()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(lambda kv: pull_live(*kv, now), channels.items()))
+    # Give each category space. Category titles are evidence, not a mandatory
+    # scene taxonomy. Let the creative model bridge topics and product use.
+    keywords = set(re.findall(r"[a-z0-9]{3,}", term.lower()))
+    keywords.update(
+        term[i : i + 2]
+        for i in range(len(term) - 1)
+        if re.search("[一-龥]", term[i : i + 2])
+    )
+
+    def rank(row):
+        title = row["title"].lower()
+        return (
+            sum(k in title for k in keywords),
+            datetime.fromisoformat(row["date"]).timestamp(),
+        )
+
+    seen = set()
+    candidates = []
+    for group in rows:
+        count = 0
+        for row in sorted(group, key=rank, reverse=True):
+            key = re.sub(r"\W", "", row["title"].split(" - ")[0].lower())
+            if not key or key in seen or row["id"] in seen:
+                continue
+            seen.update((key, row["id"]))
+            candidates.append(row)
+            count += 1
+            if count >= 3:
+                break
+    return {
+        "market": market,
+        "scanId": uuid4().hex,
+        "checkedAt": datetime.now(timezone.utc).isoformat(),
+        "available": [c for c, g in zip(channels, rows) if g],
+        "missing": [c for c, g in zip(channels, rows) if not g],
+        "checked": sum(map(len, rows)),
+        "items": candidates,
     }
