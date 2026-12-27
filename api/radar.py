@@ -92,7 +92,11 @@ def dispatch(op, b, ip, authorization=""):
             }
         )
     if op == "feed":
-        check(str(b.get("page", 0)).isdigit() and len(str(b.get("page", 0))) < 6)
+        page = str(b.get("page", 0))
+        check(
+            page.isascii() and page.isdigit() and len(page) <= 5 and int(page) <= 10000,
+            "页码应为 0 到 10000 的整数",
+        )
         with connect() as db:
             data = gallery(
                 db,
@@ -103,6 +107,14 @@ def dispatch(op, b, ip, authorization=""):
                     "page": int(b.get("page", 0)),
                 },
                 client_id(ip),
+            )
+        if not data["items"]:
+            data["emptyReason"] = (
+                "end_of_results"
+                if int(b.get("page", 0))
+                else "no_match"
+                if b.get("q", "").strip() or b.get("topic", "").strip()
+                else "no_public_posts"
             )
         for item in data["items"]:
             item.pop("mine", None)

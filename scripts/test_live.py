@@ -168,6 +168,9 @@ class Fresh(unittest.TestCase):
             gallery.clip_bytes("data:video/mp4;base64,AAAA")
         self.assertFalse(news.relevant("新闻", "地震事故"))
         self.assertFalse(news.relevant("动漫", "软件批发"))
+        self.assertFalse(news.relevant("院线", "好像你拍的电影票房不是很好"))
+        self.assertFalse(news.relevant("院线", "#演员超话# 演唱会电影正在热映"))
+        self.assertTrue(news.relevant("院线", "《新作》今日上映"))
         self.assertIn(
             "%字幕校对%", gallery.intent_terms("我有配音客户，找字幕 校对工具")
         )

@@ -1,3 +1,4 @@
+import { DemoLab, DemoPoster } from './DemoLab'
 import { TeamMap } from './Projects'
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type FormEvent } from 'react'
 import {
@@ -558,10 +559,12 @@ export function Gallery(props: Props) {
     kind: Kind
     source?: Listing
     sketch?: Sketch
+    fromDemo?: boolean
   }>()
   const studio = (i: number, kind: Kind = 'trade') => {
     setPreset({
       product: item?.product || '',
+      fromDemo: !!item?.demo && kind === 'team',
       stage: i,
       kind,
       source: kind === 'team' ? item?.post : undefined,
@@ -750,8 +753,9 @@ export function Gallery(props: Props) {
                 aria-label={'查看 ' + x.title}
                 onClick={() => pick(x)}
                 style={{
-                  aspectRatio:
-                    x.cover === art('lab')
+                  aspectRatio: x.demo
+                    ? '.84'
+                    : x.cover === art('lab')
                       ? '.8'
                       : x.stage !== undefined && x.stage >= 0
                         ? x.stage >= 4
@@ -762,7 +766,9 @@ export function Gallery(props: Props) {
                           ),
                 }}
               >
-                {!x.cover && x.post?.project ? (
+                {x.demo ? (
+                  <DemoPoster kind={x.demo} />
+                ) : !x.cover && x.post?.project ? (
                   <ProjectCover product={x.product} project={x.post.project} />
                 ) : x.stage !== undefined && (x.stage >= 0 || x.logo) ? (
                   <Stage
@@ -781,7 +787,7 @@ export function Gallery(props: Props) {
                   {x.post?.automated ? ' · Agent' : ''}
                 </span>
                 {!!x.slides?.length && !x.logo && <Images className="multi" size={18} />}
-                {(!x.post || x.stage !== -1 || x.post.hasScene) && (
+                {!x.demo && (!x.post || x.stage !== -1 || x.post.hasScene) && (
                   <span className="illustrated">{x.post?.hasScene ? '创意场景' : '场景示意'}</span>
                 )}
               </button>
@@ -861,7 +867,11 @@ export function Gallery(props: Props) {
             }
           }}
         >
-          <Viewer key={stage} item={item} stage={stage} />
+          {item.demo ? (
+            <DemoLab key={item.id} kind={item.demo} />
+          ) : (
+            <Viewer key={stage} item={item} stage={stage} />
+          )}
           <div className="story-info">
             <div className="tr-between">
               <b>
@@ -1063,14 +1073,19 @@ export function Gallery(props: Props) {
               </>
             ) : (
               <>
-                {p.routes.slice(0, 3).map((r) => (
-                  <section key={r.label}>
-                    <h4>{r.label}</h4>
-                    <p>{r.why}</p>
-                  </section>
-                ))}
-                <p>询价前先核对{p.check}。</p>
-                <p className="fine">行业探索建议，配图为示意。没有对应在售商品。</p>
+                {!item.demo &&
+                  p.routes.slice(0, 3).map((r) => (
+                    <section key={r.label}>
+                      <h4>{r.label}</h4>
+                      <p>{r.why}</p>
+                    </section>
+                  ))}
+                {!item.demo && <p>询价前先核对{p.check}。</p>}
+                <p className="fine">
+                  {item.demo
+                    ? '平台互动示例，填写的内容不会自动带入发布。'
+                    : '行业探索建议，配图为示意。没有对应在售商品。'}
+                </p>
               </>
             )}
             {!item.post?.archived && !item.post?.privateInvite && item.tag !== '创意示例' && (
@@ -1102,7 +1117,7 @@ export function Gallery(props: Props) {
       )}
       {props.publishing && (
         <Composer
-          role={role}
+          role={preset?.fromDemo ? 'broker' : role}
           initial={preset?.stage ?? -1}
           source={preset?.source}
           sketch={preset?.sketch}

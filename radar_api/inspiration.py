@@ -259,8 +259,8 @@ MARKETS = {
         "zh-Hans",
         [
             "热梗 OR 爆梗 OR 流行语",
-            "电影热映 OR 影院上映 OR 电影首映 OR 电影票房",
-            "新番 OR 动漫更新 OR 动画电影 OR 动漫人气",
+            "正在热映 OR 影院上映 OR 今日上映 OR 正在上映 OR 电影首映",
+            "新番 OR 动漫更新 OR 动画电影 OR 动漫人气 OR 动画开播",
             "机器人 OR 软件发布",
         ],
     ),
@@ -326,6 +326,23 @@ def relevant(category, title):
         )
     ):
         return False
+    if re.search(
+        r"超话|微博视频号|粉丝群|打榜|应援|转发抽奖|网红|@[a-zA-Z0-9]+|热搜体|收藏转发",
+        title,
+    ):
+        return False
+    if category == "院线" and not re.search(
+        r"热映|熱映|首映|上映|公映|排片|点映|院线|院線|映画公開|劇場公開|公開中|in (?:theaters|cinemas)|now playing|premiere|theatrical release|opens in",
+        title,
+        re.I,
+    ):
+        return False
+    if category == "科技" and not re.search(
+        r"机器人|软件|机械臂|機械人|軟件|ロボット|ソフトウェア|robot|software",
+        title,
+        re.I,
+    ):
+        return False
     rules = {
         "院线": r"电影|電影|影院|戲院|映画|上映|theat(?:er|re)|box office|cinema|film",
         "动漫": r"新番|动漫|动画|動畫|動漫|漫画|アニメ|anime|manga",
@@ -381,6 +398,15 @@ def scan(product, market="CN"):
     def rank(row):
         title = row["title"].lower()
         return (
+            int(
+                bool(
+                    re.search(
+                        r"正在热映|正在上映|上映中|now playing|公开中|公開中|正在播出|热播|开播|首播|新番|本周|今日上映|票房榜",
+                        title,
+                    )
+                )
+            ),
+            int("《" in title or "「" in title),
             sum(k in title for k in keywords),
             datetime.fromisoformat(row["date"]).timestamp(),
         )

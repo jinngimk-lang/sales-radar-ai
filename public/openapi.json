@@ -13,7 +13,7 @@
     "/api/trade/feed": {
       "get": {
         "operationId": "browse",
-        "description": "Browse public posts without a token",
+        "description": "Browse public posts without a token. For empty results, emptyReason is no_public_posts, no_match or end_of_results.",
         "responses": {
           "200": {
             "description": "JSON result"
@@ -82,6 +82,11 @@
                   "term": {
                     "type": "string",
                     "maxLength": 70
+                    },
+                    "market": {
+                      "type": "string",
+                      "enum": ["CN", "HK", "JP", "US"],
+                      "default": "CN"
                   }
                 }
               }

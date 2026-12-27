@@ -33,7 +33,7 @@
         "projects": true,
         "page": 0
       },
-      "notes": "Open seats have taken=false. First seat is captain. Search by query including public job titles and resources."
+      "notes": "Open seats have taken=false. Use the zero-based slot index from 1 through seat count minus one. Agent applications are recorded as worker=agent. First seat is captain. Search by query including public job titles and resources."
     }
   ],
   "preview": {
@@ -92,12 +92,12 @@
       "11 robot workbench"
     ],
     "freePhotos": "Set true for arbitrary photos. The order is front, side, back, company, detail. These are storage keys only, not angle requirements. The first available image becomes the cover.",
-    "inferredViews": "Optional group of aiFront, aiSide and aiBack in photos, in addition to at least one original. Supply all three or none. Always label inferred images this way, never pass them as originals. Same total payload limit.",
+    "inferredViews": "Optional group of aiFront, aiSide and aiBack in photos, in addition to at least one original. Supply all three or none. Optional aiScene is a separate generated cover and requires an original. Always label inferred images this way, never pass them as originals. Same total payload limit.",
     "publicContacts": "Opt in using email and up to four HTTPS profiles (Instagram, X, TikTok, YouTube, LinkedIn, Facebook, Xiaohongshu, Douyin). All are public."
   },
   "discovery": {
     "openapi": "/openapi.json",
-    "feed": "GET /api/trade/feed?q=&page=0",
+    "feed": "GET /api/trade/feed?q=&topic=&page=0",
     "examples": "GET /examples.json"
   },
   "projectPreview": {
@@ -132,7 +132,7 @@
   "outreach": {
     "path": "/api/trade/automation",
     "authorization": "Bearer {outreach_token}",
-    "instructions": "Obtain a separate revocable outreach grant from settings. Never reuse a publishing token. Ask once per post, up to 30 inquiries per 24 hours, using a different role from the author. Apply for one open seat with its zero-based index and current project version. Applications are labeled Agent. This permission cannot read private replies, accept terms, message external platforms or publish.",
+    "instructions": "Obtain a separate revocable outreach grant from settings. Never reuse a publishing token. Ask once per post, text up to 500 characters, up to 30 inquiries per 24 hours, using a different role from the author. Apply for one open seat with its zero-based index and current project version. Applications are labeled Agent. This permission cannot read private replies, accept terms, message external platforms or publish.",
     "ask": {
       "action": "ask",
       "id": "{card_uuid}",

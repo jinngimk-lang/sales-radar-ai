@@ -5,6 +5,7 @@ import type { Listing } from './publishing'
 export const art = (key: string) => '/gallery/' + key + '.webp'
 export type Pair = { a: Account; p: Plan }
 export type Story = {
+  demo?: import('./DemoLab').DemoKind
   id: string
   product: string
   title: string
@@ -136,10 +137,36 @@ const original = [
   coffee(7, '从巴西出口到各地进口团队，怎么找对接方？', 'bean6'),
   coffee(8, '单一产地咖啡与按单烘焙', 'bean8'),
 ]
+const labs: Story[] = [
+  {
+    id: 'captions',
+    demo: 'captions',
+    title: '字幕里多出来的那两个字，你发现了吗？',
+    product: '字幕校对软件',
+    tag: '互动示例',
+    author: 'TAKO 试验室',
+    category: '软件与服务',
+    cover: '',
+    note: '先改一行字幕，试试重复词、连写标点和多余空格。小工具只检查文本格式，是否口误由编辑判断。\n\n如果你认识配音工作室，可以从一段已获授权的短片开始，找开发者一起评估校对时间和误报率。',
+  },
+  {
+    id: 'cycle',
+    demo: 'cycle',
+    title: '一件快 3 秒，做完这一批能省多久？',
+    product: '协作机械臂上料',
+    tag: '互动示例',
+    author: 'TAKO 试验室',
+    category: '机器人与硬件',
+    cover: '',
+    note: '输入当前和试点的单件用时，再改批量。这里只算单工位连续工作的理论差值，未计算换线、停机、良率和上游等待。\n\n找伙伴试装前，先约定样件、计时起止点和异常记录方式。',
+  },
+]
 const firstRow = [
+  labs[0],
+  original.find((x) => x.pair?.a.name === 'KUKA')!,
+  labs[1],
   sample,
   showcases[0],
-  original.find((x) => x.pair?.a.name === 'KUKA')!,
   showcases[1],
   showcases[2],
   showcases[3],

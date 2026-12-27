@@ -315,3 +315,152 @@
 .trade .composer [hidden] {
   display: none !important;
 }
+
+.trade .demo-poster,
+.trade .demo-lab {
+  --ink: #201544;
+  --paper: #d9d4ff;
+  --pop: #573bf5;
+  color: var(--ink);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.trade .cycle {
+  --ink: #152d2a;
+  --paper: #bfe6d7;
+  --pop: #026353;
+}
+.trade .demo-poster {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  background: radial-gradient(ellipse at 12% 12%, #ffffff91, transparent 62%), var(--paper);
+  padding: 6%;
+  gap: 5%;
+}
+.trade .demo-poster .demo-art {
+  margin-top: 9cqw;
+  color: var(--pop);
+}
+.trade .demo-poster .demo-art svg {
+  width: 17cqw;
+  height: 17cqw;
+  stroke-width: 1.65;
+}
+.trade .demo-poster > div:last-child {
+  font-size: clamp(10px, 5cqw, 16px);
+  font-weight: 700;
+}
+.trade .demo-panel {
+  background: #ffffffed;
+  box-shadow: 0 8px 26px #1a132717;
+  border-radius: 6cqw;
+  width: 100%;
+  text-align: left;
+  padding: 6cqw;
+  line-height: 1.4;
+}
+.trade .demo-panel b {
+  display: block;
+  font-size: 7.4cqw;
+  letter-spacing: -0.3cqw;
+  margin: 2cqw 0 4cqw;
+  white-space: nowrap;
+}
+.trade .demo-panel del {
+  background: #ffe6e0;
+  color: #be4429;
+}
+.trade .demo-panel small {
+  font-weight: 600;
+  font-size: 5.3cqw;
+  color: var(--pop);
+}
+.trade .wave,
+.trade .demo-track {
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+  height: 12cqw;
+}
+.trade .wave i {
+  height: 100%;
+  flex: 1;
+  background: var(--pop);
+  border-radius: 4px;
+}
+.trade .demo-track {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2cqw;
+}
+.trade .demo-track i {
+  height: 4cqw;
+  background: var(--pop);
+  width: 100%;
+  border-radius: 2cqw;
+}
+.trade .demo-track i:first-child {
+  opacity: 0.4;
+}
+.trade .demo-lab {
+  padding: 32px;
+  min-height: 100%;
+  overflow: auto;
+}
+.trade .demo-work {
+  background: #fff;
+  border-radius: 22px;
+  padding: 22px;
+  width: min(100%, 420px);
+  font-size: 14px;
+  line-height: 1.6;
+  box-shadow: 0 16px 42px #1a132712;
+}
+.trade .demo-work h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  margin: 0 0 14px;
+  color: var(--pop);
+}
+.trade .demo-work label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.trade .demo-work textarea,
+.trade .demo-work input {
+  color: var(--ink);
+  display: block;
+  width: 100%;
+  background: #f6f7fa;
+  padding: 10px;
+  font-weight: 400;
+  border-radius: 12px;
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.trade .demo-work div[role='status'] {
+  padding: 12px 0;
+  color: var(--pop);
+}
+.trade .demo-work button {
+  margin: 4px;
+  font-size: 13px;
+}
+@media (max-width: 780px) {
+  .trade .demo-lab {
+    min-height: 0;
+    padding: 40px 12px 12px;
+    overflow: visible;
+  }
+  .trade .demo-work {
+    padding: 15px;
+  }
+}

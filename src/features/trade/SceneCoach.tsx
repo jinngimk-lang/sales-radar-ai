@@ -378,7 +378,7 @@ export function SceneCoach({
                       setPin('')
                     }}
                   >
-                    {t.category} · {t.title}
+                    {t.category === '院线' ? '影视报道' : t.category} · {t.title}
                   </button>
                   <a href={t.url} target="_blank" rel="noreferrer">
                     {t.source} · {new Date(t.date).toLocaleString()} ↗
