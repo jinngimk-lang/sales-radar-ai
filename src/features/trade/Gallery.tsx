@@ -1171,7 +1171,7 @@ export function Gallery(props: Props) {
   )
 }
 
-function Composer({
+export function Composer({
   sketch,
   source,
   initialKind,
@@ -1756,7 +1756,7 @@ function Composer({
               {slow ? '可切换标签页，完成后自动显示，请勿刷新' : '可继续编辑'}
             </div>
           )}
-          {sketch && <p className="fine">示例草稿 · 请按实际情况改写资源、分工和验收条件。</p>}
+          {sketch && <p className="fine">{sketch.cue ? '示例草稿' : '合作草稿'} · 请按实际情况改写资源、分工和验收条件。</p>}
           <div className="kind-picks">
             {(['trade', 'team', 'wish'] as const).map((k, i) => (
               <button

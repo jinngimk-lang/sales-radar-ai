@@ -233,3 +233,59 @@
     width: 66px;
   }
 }
+
+.tako-world .world-brief {
+  margin-top: 20px;
+  background: #f1f6f9;
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.world-brief summary {
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 650;
+  color: #174764;
+}
+.world-brief .world-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.tako-world .world-fields label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 14px;
+  min-width: 0;
+}
+.world-brief :is(textarea, input, select) {
+  background: white;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid #c7cfd4;
+  font-weight: 400;
+  font-size: 16px;
+}
+.tako-world .world-brief select {
+  background: white;
+}
+.world-brief .world-fields label:last-child {
+  grid-column: 1/-1;
+}
+.world-brief .world-filters button {
+  padding: 8px 14px;
+  border-color: #acbac2;
+  background: white;
+}
+.world-brief .world-filters button:first-child {
+  background: #184960;
+  color: white;
+}
+@media (max-width: 660px) {
+  .world-brief .world-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

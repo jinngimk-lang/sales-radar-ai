@@ -108,3 +108,21 @@ test('post ranking keeps original sources, filters by role and respects search b
   assert.equal(highlights([], p, '小红书', '', '').length, 0)
   assert.ok(highlights([], p, 'Reddit', '', '').every((c) => c.archived))
 })
+
+import { makeBrief } from './brief'
+
+test('global drafts preserve the first trial and leave negotiation terms open', () => {
+  const draft = { title: '  Inventario ', offer: '2 tiendas', need: 'Software', trial: 'Una prueba' }
+  for (const role of ['broker', 'seller', 'buyer'] as const) {
+    const result = makeBrief(draft, role, 'es', 'https://example.org/api/trade/feed?role=broker')
+    assert.equal(result?.kind, role === 'buyer' ? 'wish' : 'team')
+    assert.equal(result?.title, 'Inventario')
+    assert.equal(result?.trial, draft.trial)
+    assert.equal(result?.role, role)
+    assert.match(result!.text, /Una prueba/)
+    assert.match(result!.text, /https:\/\/example.org\/api\/trade\/feed\?role=broker/)
+    assert.doesNotMatch(result!.text, /tako_pub_|tako_msg_|%/)
+  }
+  assert.equal(makeBrief({...draft, offer:'   '}, 'broker','zh',''), null)
+  assert.equal(makeBrief({...draft, trial:'x'.repeat(301)}, 'broker','en',''), null)
+})

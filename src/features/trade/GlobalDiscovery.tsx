@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, Bot, Captions, Globe2, Search, Timer, Video } from 'lucide-react'
 import { copy, locale } from './globalCopy'
 import type { Listing } from './publishing'
+import { GlobalBrief } from './GlobalBrief'
 import './global.css'
 
 type Feed = {
@@ -236,6 +237,15 @@ export function GlobalDiscovery() {
           </nav>
         )}
       </section>
+      <GlobalBrief
+        lang={lang}
+        feed={absolute}
+        done={() => {
+          edit('')
+          setParams({ lang })
+          refresh((a) => a + 1)
+        }}
+      />
       <section className="world-demo">
         <h2>{t.examples}</h2>
         <div>
