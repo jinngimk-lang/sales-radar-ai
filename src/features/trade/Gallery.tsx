@@ -379,6 +379,9 @@ export function Gallery(props: Props) {
   const projects = category === '组队与许愿' && mode === 'home'
   const [participating, joinFilter] = useState(false)
   const mine = category === '我的发布' && mode === 'home'
+  const [authorRole, chooseRole] = useState('')
+  const [videoOnly, chooseVideo] = useState(false)
+  const limited = mode === 'home' && (!!authorRole || videoOnly)
   const term = props.siteQuery.value
   const query = mode === 'search' ? props.product : mode === 'home' ? term : ''
   useEffect(() => {
@@ -391,6 +394,8 @@ export function Gallery(props: Props) {
   useEffect(() => {
     if (previousMode.current !== mode + '|' + props.product)
       filter(justPosted.current ? '我的发布' : '推荐')
+    chooseRole('')
+    chooseVideo(false)
     previousMode.current = mode + '|' + props.product
     justPosted.current = false
     setIndustry('')
@@ -413,6 +418,8 @@ export function Gallery(props: Props) {
       projects,
       participating: projects && participating,
       topic: mode === 'home' ? industry : '',
+      role: mode === 'home' ? authorRole : '',
+      video: mode === 'home' && videoOnly ? true : undefined,
       ids: mode === 'saved' ? bookmarks : undefined,
     })
       .then((r) => {
@@ -435,7 +442,7 @@ export function Gallery(props: Props) {
     return () => {
       live = false
     }
-  }, [refresh, page, query, mine, mode, industry, projects, participating, category])
+  }, [refresh, page, query, mine, mode, industry, projects, participating, category, authorRole, videoOnly])
   const pick = (x: Story) => {
     notify('')
     ask(false)
@@ -492,7 +499,7 @@ export function Gallery(props: Props) {
   )
   const pool =
     mode === 'home'
-      ? category === '推荐'
+      ? category === '推荐' && !limited
         ? [
             ...community,
             ...editorials.filter(
@@ -593,6 +600,8 @@ export function Gallery(props: Props) {
                 onClick={() => {
                   if (c === category) reload((n) => n + 1)
                   filter(c)
+                  chooseRole('')
+                  chooseVideo(false)
                   expand(false)
                   if (new URLSearchParams(location.search).get('view') === 'projects')
                     history.replaceState(history.state, '', location.pathname)
@@ -625,6 +634,21 @@ export function Gallery(props: Props) {
       )}
       {mode === 'home' && (
         <div className="community-find">
+          <a className="world-link" href="/app/global?lang=en" aria-label="多语言发现 Global discovery">
+            Global / EN ↗
+          </a>
+          <select aria-label="发布者身份" value={authorRole} onChange={e => {
+            chooseRole(e.target.value)
+            next(0)
+          }}>
+            <option value="">全部身份</option>
+            <option value="buyer">买家</option>
+            <option value="seller">卖家</option>
+            <option value="broker">渠道伙伴</option>
+          </select>
+          <button aria-pressed={videoOnly} onClick={() => {chooseVideo(!videoOnly); next(0)}}>
+            仅看视频
+          </button>
           {['软件与服务', '机器人与硬件'].map((t, i) => (
             <button
               key={t}
@@ -827,7 +851,7 @@ export function Gallery(props: Props) {
         <div className="blank">
           <Camera />
           <h3>
-            {term
+            {term || limited
               ? '未找到匹配的发布'
               : industry
                 ? '该行业暂无发布'
@@ -835,10 +859,12 @@ export function Gallery(props: Props) {
                   ? '你还没有发布图文'
                   : '社区暂无发布'}
           </h3>
-          {industry && (
+          {(industry || limited) && (
             <button
               className="tr-btn"
               onClick={() => {
+                chooseRole('')
+                chooseVideo(false)
                 setIndustry('')
                 next(0)
               }}
@@ -1133,6 +1159,8 @@ export function Gallery(props: Props) {
             props.published()
             open(undefined)
             filter('我的发布')
+            chooseRole('')
+            chooseVideo(false)
             setIndustry('')
             next(0)
             reload((n) => n + 1)

@@ -26,12 +26,22 @@ function ToolEntry({tool}:{tool:string}) {
   return <Navigate to={'/app/home?'+params.toString()} replace/>
 }
 
+const GlobalDiscovery = lazy(() =>
+  import('@/features/trade/GlobalDiscovery').then(m => ({ default: m.GlobalDiscovery })),
+)
+
 export default function App() {
+  const { search, hash } = useLocation()
+  const options = new URLSearchParams(search)
+  // Preserve links to individual cards, invitations, projects and existing room tools.
+  const global = !hash && !['view', 'tool', 'card', 'product'].some(k => options.has(k))
+    && /^(en|pt|es|ja|fr)(-|$)/i.test(options.get('lang') || '')
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/app/home" replace />} />
 
-      <Route path="/app/home" element={<Suspense fallback={<PageFallback />}><TradeHome /></Suspense>} />
+      <Route path="/app/home" element={global ? <Navigate to={'/app/global' + search} replace /> : <Suspense fallback={<PageFallback />}><TradeHome /></Suspense>} />
+      <Route path="/app/global" element={<Suspense fallback={<PageFallback />}><GlobalDiscovery /></Suspense>} />
       <Route path="/app">
         <Route index element={<Navigate to="/app/home" replace />} />
         <Route path="command" element={<ToolEntry tool="command" />} />

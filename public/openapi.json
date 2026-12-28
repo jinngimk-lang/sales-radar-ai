@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TAKO public discovery and publishing",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "servers": [
     {
@@ -13,10 +13,40 @@
     "/api/trade/feed": {
       "get": {
         "operationId": "browse",
-        "description": "Browse public posts without a token. For empty results, emptyReason is no_public_posts, no_match or end_of_results.",
+        "description": "Read only public posts without a token. Filters combine before pagination. q uses broad keyword matching with selected multilingual terms. topic must match exactly. Page size 24. Use more to continue. For empty results, emptyReason is no_public_posts, no_match or end_of_results.",
         "responses": {
           "200": {
-            "description": "JSON result"
+            "description": "Public posts, newest first. An empty page includes emptyReason. Examples are separate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items", "more"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 24,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "title": { "type": "string" },
+                          "role": { "type": "string", "enum": ["buyer", "seller", "broker"] },
+                          "created": { "type": "string", "format": "date-time" },
+                          "path": { "type": "string", "description": "Relative link to the original card." },
+                          "video": { "type": "string", "description": "Relative demo URL when present." },
+                          "project": { "type": "object", "properties": { "kind": { "enum": ["team", "wish"] } } }
+                        }
+                      }
+                    },
+                    "more": { "type": "boolean" },
+                    "emptyReason": { "enum": ["no_public_posts", "no_match", "end_of_results"] },
+                    "agent": { "type": "string" },
+                    "examples": { "type": "string" }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Invalid request, authorization or duplicate"
@@ -41,6 +71,24 @@
               "type": "string",
               "maxLength": 40
             }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "Author role. A broker offers a channel or connects parties.",
+            "schema": { "type": "string", "enum": ["buyer", "seller", "broker"] }
+          },
+          {
+            "name": "video",
+            "in": "query",
+            "description": "True for posts with demo video, false for posts without. Omit for either.",
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Select a team recruiting partners or a wish describing a need.",
+            "schema": { "type": "string", "enum": ["team", "wish"] }
           },
           {
             "name": "page",

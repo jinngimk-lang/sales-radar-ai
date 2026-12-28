@@ -21,7 +21,7 @@ from radar_api.agent import (
     prompt,
     reserve,
 )
-from radar_api.gallery import SLOTS, VIEWS, automation, gallery
+from radar_api.gallery import SLOTS, VIEWS, automation, discovery_filters, gallery
 from radar_api.inspiration import scan
 from radar_api.rooms import ROLES, Invalid, check, field, identifier, room
 
@@ -97,12 +97,19 @@ def dispatch(op, b, ip, authorization=""):
             page.isascii() and page.isdigit() and len(page) <= 5 and int(page) <= 10000,
             "页码应为 0 到 10000 的整数",
         )
+        # Query strings use true/false. JSON callers may use native booleans.
+        video = b.get("video")
+        if isinstance(video, str):
+            check(video in ("true", "false"), "video: true, false")
+            video = video == "true"
+        filters = discovery_filters({**b, "video": video})
         with connect() as db:
             data = gallery(
                 db,
                 {
                     "action": "list",
                     "query": b.get("q", ""),
+                    **filters,
                     "topic": b.get("topic", ""),
                     "page": int(b.get("page", 0)),
                 },
@@ -113,7 +120,13 @@ def dispatch(op, b, ip, authorization=""):
                 "end_of_results"
                 if int(b.get("page", 0))
                 else "no_match"
-                if b.get("q", "").strip() or b.get("topic", "").strip()
+                if (
+                    b.get("q", "").strip()
+                    or b.get("topic", "").strip()
+                    or filters["role"]
+                    or filters["kind"]
+                    or video is not None
+                )
                 else "no_public_posts"
             )
         for item in data["items"]:
@@ -299,7 +312,7 @@ async def radar(request: Request, path: str):
             check(isinstance(b, dict), "请检查输入")
         else:
             return error("POST JSON required", 405)
-        return await run_in_threadpool(
+        response = await run_in_threadpool(
             dispatch,
             op,
             b,
@@ -308,7 +321,7 @@ async def radar(request: Request, path: str):
             request.headers.get("authorization", "") if op == "automation" else "",
         )
     except Invalid as e:
-        return error(str(e))
+        response = error(str(e))
     except (json.JSONDecodeError, UnicodeError):
         return error("资料格式有误")
     except Exception as exc:  # noqa: BLE001 - avoid disclosing provider or database errors to clients.
@@ -341,3 +354,7 @@ async def radar(request: Request, path: str):
             else "服务暂不可用，请稍后重试",
             503,
         )
+    # Only anonymous public search accepts cross-origin browser reads.
+    if op == "feed" and request.method == "GET":
+        response.headers["Access-Control-Allow-Origin"] = "*"
+    return response

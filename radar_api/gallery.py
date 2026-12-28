@@ -17,13 +17,55 @@ ORIGINALS = ("front", "side", "back", "company", "detail", "logo")
 SLOTS = ORIGINALS + VIEWS + ("aiScene",)
 
 
+# Small, explicit vocabulary for cross-language searches. Other queries retain
+# the literal match and the existing broad keyword search.
+ALIASES = (
+    (
+        "机械臂",
+        "机械手",
+        "robotic arm",
+        "robot arm",
+        "brazo robótico",
+        "braço robótico",
+        "ロボットアーム",
+        "bras robotisé",
+    ),
+    ("仓库", "仓储", "warehouse", "almacén", "armazém", "倉庫", "entrepôt"),
+    ("字幕", "subtitles", "captions", "subtítulos", "legendas", "sous-titres"),
+    (
+        "质检",
+        "quality control",
+        "control de calidad",
+        "controle de qualidade",
+        "品質検査",
+        "contrôle qualité",
+    ),
+    ("咖啡", "coffee", "café", "コーヒー"),
+    ("太阳能", "光伏", "solar", "太陽光", "solaire"),
+)
+
+
+def discovery_filters(data):
+    role, kind, video = data.get("role", ""), data.get("kind", ""), data.get("video")
+    check(role in ("", *ROLES), "role: buyer, seller, broker")
+    check(kind in ("", "team", "wish"), "kind: team, wish")
+    check(video is None or type(video) is bool, "video: true, false")
+    return {"role": role, "kind": kind, "video": video}
+
+
 def intent_terms(query):
     text = re.sub(r"(?<=[一-龥])\s+(?=[一-龥])", "", query.lower())
     topics = re.findall(
         r"字幕校对|机械臂|机械手|灵巧手|具身智能|机器人|抓取|上料|备货|配音|字幕|仓储|仓库|排班|质检|巡检|传感器|外骨骼|智能硬件|[a-z0-9]{4,}",
         text,
     )
-    return [
+    synonyms = [
+        alias
+        for group in ALIASES
+        if any(term in text for term in group)
+        for alias in group
+    ]
+    keywords = [
         "%" + word + "%"
         for word in dict.fromkeys(topics)
         if word
@@ -47,6 +89,7 @@ def intent_terms(query):
             "your",
         }
     ][:5]
+    return list(dict.fromkeys(keywords + ["%" + s + "%" for s in synonyms]))
 
 
 def image(raw):
@@ -156,10 +199,13 @@ def gallery(db, b, client):
             and len(ids) <= 200
             and all(isinstance(x, str) for x in ids)
         )
+        filters = discovery_filters(b)
         topic = b.get("topic", "")
         check(isinstance(topic, str) and len(topic) <= 40)
         rows = db.execute(
             """SELECT id,body-'_crew'-'_recipient'-'_social',created,owner=%s FROM radar_posts WHERE (NOT body ? '_recipient' OR (%s AND (owner=%s OR body->>'_recipient'=%s))) AND (visible OR (%s AND body ? 'archived')) AND (NOT %s OR body ? 'project') AND (NOT %s OR owner=%s OR (body->'_crew'->'applications') @> jsonb_build_array(jsonb_build_object('owner',%s::text))) AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
+           (%s OR body->>'role'=%s) AND (%s OR body->'project'->>'kind'=%s) AND
+           (%s OR (body @> '{"hasVideo":true}'::jsonb)=%s) AND
            (NOT %s OR owner=%s) AND (strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)),lower(%s))>0 OR lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)) LIKE ANY(%s::text[]))
            ORDER BY created DESC,id LIMIT 25 OFFSET %s""",
             (
@@ -176,10 +222,16 @@ def gallery(db, b, client):
                 topic,
                 ids is None,
                 ids or [],
+                not filters["role"],
+                filters["role"],
+                not filters["kind"],
+                filters["kind"],
+                filters["video"] is None,
+                filters["video"] is True,
                 mine,
                 owner,
                 query.strip(),
-                intent_terms(query) if len(query.strip()) > 4 else [],
+                intent_terms(query),
                 page * 24,
             ),
         ).fetchall()

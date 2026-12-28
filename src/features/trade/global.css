@@ -1,0 +1,235 @@
+.tako-world {
+  --line: #e1e3e2;
+  --accent: #b7401c;
+  width: min(1040px, 92%);
+  margin: auto;
+  color: #171c22;
+  font-family: Inter, system-ui, sans-serif;
+  padding-bottom: 36px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.tako-world
+  :is(button, select, label, header a, nav, footer, header, .world-listhead, .world-filters, form) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tako-world :is(header, footer, .world-listhead) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tako-world header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tako-world header a img:first-child {
+  width: 42px;
+}
+.tako-world header a img + img {
+  width: 78px;
+}
+.tako-world :is(button, select, a) {
+  cursor: pointer;
+  color: inherit;
+}
+.tako-world select,
+.tako-world button {
+  min-height: 42px;
+  font-weight: 600;
+  font-size: 14px;
+  background: transparent;
+}
+.tako-world a:hover,
+.tako-world button:hover {
+  color: var(--accent);
+}
+.tako-world button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tako-world .world-intro {
+  padding: clamp(28px, 5vw, 62px) 0 36px;
+}
+.tako-world h1 {
+  font-size: clamp(32px, 4.6vw, 54px);
+  letter-spacing: -0.04em;
+  font-weight: 730;
+  line-height: 1.13;
+  text-wrap: balance;
+}
+.tako-world p {
+  color: #535f67;
+  margin: 12px 0;
+}
+.tako-world .world-intro p {
+  font-size: clamp(16px, 1.8vw, 19px);
+}
+.tako-world form {
+  background: #fff;
+  padding: 7px 7px 7px 18px;
+  border: 1px solid #b8bcbd;
+  border-radius: 15px;
+  margin: 26px 0 14px;
+  box-shadow: 0 4px 12px #203f5310;
+}
+.tako-world form:focus-within {
+  outline: 2px solid #da5527;
+}
+.tako-world form input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  outline: none;
+  font-size: 16px;
+  border: 0;
+}
+.tako-world form button {
+  background: #1d2125;
+  color: white;
+  padding: 0 22px;
+  border-radius: 10px;
+}
+.tako-world form button:hover {
+  background: var(--accent);
+  color: white;
+}
+.tako-world .world-filters {
+  flex-wrap: wrap;
+}
+.world-filters :is(button, select) {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  max-width: 100%;
+}
+.world-filters button[aria-pressed='true'] {
+  background: #fff0e8;
+  border-color: #eb865b;
+  color: #913410;
+}
+.tako-world h2 {
+  font-size: 19px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+.tako-world .world-listhead button,
+.tako-world footer {
+  color: var(--accent);
+}
+.tako-world .world-url {
+  width: 100%;
+  padding: 10px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.tako-world .world-empty {
+  padding: 22px 0;
+  border-block: 1px solid var(--line);
+  margin: 8px 0 0;
+}
+.tako-world nav {
+  justify-content: center;
+  gap: 20px;
+  margin-top: 12px;
+}
+.world-list,
+.world-demo > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+.world-list a,
+.world-demo a {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 15px;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 22px 42px 22px 22px;
+}
+.world-list a:hover,
+.world-demo a:hover {
+  border-color: currentColor;
+}
+.world-list small {
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.world-list span {
+  font-size: 14px;
+  margin-top: auto;
+}
+.world-list p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.world-list h3,
+.world-demo strong {
+  font-size: 19px;
+  font-weight: 650;
+}
+.tako-world .world-demo {
+  margin: 36px 0 24px;
+}
+.world-demo a {
+  background: #f8eee1;
+  gap: 5px;
+  border: 1px solid transparent;
+}
+.world-demo a + a {
+  background: #e0f0ed;
+}
+.world-demo a svg:first-child {
+  margin-bottom: 14px;
+  width: 32px;
+  height: 32px;
+}
+.world-demo a svg:last-child,
+.world-list a svg {
+  position: absolute;
+  top: 22px;
+  right: 18px;
+}
+.tako-world .world-demo p,
+.tako-world footer {
+  font-size: 14px;
+}
+.tako-world footer {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+@media (max-width: 680px) {
+  .world-list,
+  .world-demo > div {
+    grid-template-columns: 1fr;
+  }
+  .tako-world .world-intro {
+    padding-bottom: 26px;
+  }
+  .tako-world form svg {
+    display: none;
+  }
+  .tako-world form button {
+    padding: 0 12px;
+  }
+  .tako-world form {
+    padding-left: 10px;
+  }
+  .tako-world .world-listhead {
+    gap: 0;
+  }
+  .tako-world header a img:first-child {
+    width: 34px;
+  }
+  .tako-world header a img + img {
+    width: 66px;
+  }
+}
