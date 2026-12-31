@@ -50,12 +50,39 @@ def discovery_filters(data):
     check(role in ("", *ROLES), "role: buyer, seller, broker")
     check(kind in ("", "team", "wish"), "kind: team, wish")
     check(video is None or type(video) is bool, "video: true, false")
-    return {"role": role, "kind": kind, "video": video}
+    worker = data.get("worker", "")
+    check(
+        worker in ("", "any", "human", "agent", "hybrid"),
+        "worker: any, human, agent, hybrid",
+    )
+    return {"role": role, "kind": kind, "video": video, "worker": worker}
+
+
+def public_openings(project, worker):
+    """Preserve original seat numbers while omitting the captain and all private records."""
+    if not project or project.get("locked") or project.get("declined"):
+        return []
+    return [
+        {
+            "slot": slot,
+            "job": seat.get("job", ""),
+            "mode": seat.get("mode") or "any",
+            "share": seat.get("share"),
+            "task": seat.get("task", ""),
+            "version": project.get("version", 1),
+        }
+        for slot, seat in enumerate(project.get("seats", []))
+        if slot > 0
+        and seat.get("taken") is False
+        and (worker in ("", "any") or not seat.get("mode") or seat["mode"] == worker)
+    ]
 
 
 def intent_terms(query):
     text = re.sub(r"(?<=[一-龥])\s+(?=[一-龥])", "", query.lower())
-    target = re.split(r"(?:^|[，,。；;\s])(?:想找|寻找|找|求购|需要|looking for |seeking )", text)[-1].strip()
+    target = re.split(
+        r"(?:^|[，,。；;\s])(?:想找|寻找|找|求购|需要|looking for |seeking )", text
+    )[-1].strip()
     if target and any(term in target for group in ALIASES for term in group):
         text = target
     topics = re.findall(
@@ -208,12 +235,21 @@ def gallery(db, b, client):
         rows = db.execute(
             """SELECT id,body-'_crew'-'_recipient'-'_social',created,owner=%s FROM radar_posts WHERE (NOT body ? '_recipient' OR (%s AND (owner=%s OR body->>'_recipient'=%s))) AND (visible OR (%s AND body ? 'archived')) AND (NOT %s OR body ? 'project') AND (NOT %s OR owner=%s OR (body->'_crew'->'applications') @> jsonb_build_array(jsonb_build_object('owner',%s::text))) AND (%s OR body->>'topic'=%s) AND (%s OR id::text=ANY(%s::text[])) AND
            (%s OR body->>'role'=%s) AND (%s OR body->'project'->>'kind'=%s) AND
+           (%s OR (
+             COALESCE(body->'project'->>'locked','false') = 'false' AND
+             COALESCE(body->'project'->>'declined','false') = 'false' AND EXISTS (
+               SELECT 1 FROM jsonb_array_elements(body->'project'->'seats') WITH ORDINALITY AS s(seat, position)
+               WHERE s.position > 1 AND s.seat->>'taken'='false'
+               AND (%s OR COALESCE(s.seat->>'mode','') IN ('', %s))
+             )
+           )) AND
            (%s OR (body @> '{"hasVideo":true}'::jsonb)=%s) AND
            (NOT %s OR owner=%s) AND (strpos(lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)),lower(%s))>0 OR lower(concat_ws(' ',body->>'product',body->>'title',body->>'byline',body->>'note',body->>'description',body->>'resource',jsonb_path_query_array(body,'$.project.seats[*].job')::text)) LIKE ANY(%s::text[]))
            ORDER BY created DESC,id LIMIT 25 OFFSET %s""",
             (
                 owner,
-                mine or b.get("participating") is True or ids is not None,
+                not b.get("publicOnly")
+                and (mine or b.get("participating") is True or ids is not None),
                 owner,
                 owner,
                 b.get("participating") is True,
@@ -229,6 +265,9 @@ def gallery(db, b, client):
                 filters["role"],
                 not filters["kind"],
                 filters["kind"],
+                not filters["worker"],
+                filters["worker"] == "any",
+                filters["worker"],
                 filters["video"] is None,
                 filters["video"] is True,
                 mine,
@@ -675,14 +714,14 @@ def social(body, owner, creator, b):
         if parent:
             check(any(n["id"] == parent for n in notes), "原留言已移除")
         notes.append(
-            dict(
-                id=str(uuid4()),
-                owner=owner,
-                name=field(b.get("name"), 32),
-                text=field(b.get("text"), 400),
-                replyTo=parent or None,
-                at=timestamp(),
-            )
+            {
+                "id": str(uuid4()),
+                "owner": owner,
+                "name": field(b.get("name"), 32),
+                "text": field(b.get("text"), 400),
+                "replyTo": parent or None,
+                "at": timestamp(),
+            }
         )
     elif op == "delete":
         note = next((n for n in notes if n["id"] == b.get("note")), None)
@@ -696,15 +735,15 @@ def social(body, owner, creator, b):
         "count": len(likes),
         "liked": owner in likes,
         "comments": [
-            dict(
-                id=n["id"],
-                name=n["name"],
-                text=n["text"],
-                at=n["at"],
-                replyTo=n.get("replyTo"),
-                author=n["owner"] == creator,
-                removable=owner in (creator, n["owner"]),
-            )
+            {
+                "id": n["id"],
+                "name": n["name"],
+                "text": n["text"],
+                "at": n["at"],
+                "replyTo": n.get("replyTo"),
+                "author": n["owner"] == creator,
+                "removable": owner in (creator, n["owner"]),
+            }
             for n in notes
         ],
     }

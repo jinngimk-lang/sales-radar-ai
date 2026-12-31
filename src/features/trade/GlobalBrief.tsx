@@ -5,35 +5,102 @@ import { copy, type Locale } from './globalCopy'
 import type { Role } from './planner'
 import { GlobalTrials } from './GlobalTrials'
 import { trials } from './trialExamples'
+import { read, write } from './client'
+import { shareCopy } from './worldText'
+import { blankTerms, composeProject, restoreBrief, type Offer } from './worldProject'
+import { WorldReview, WorldTerms } from './WorldReview'
+
+const draftKey = 'world-brief-v1'
+const readDraft = () => restoreBrief(read(draftKey, null))
+const empty = { title: '', offer: '', need: '', trial: '' }
 
 const Editor = lazy(() => import('./BriefEditor'))
 
 export function GlobalBrief({
   lang,
   feed,
+  search,
   done,
 }: {
   lang: Locale
   feed: string
-  done: () => void
+  search: string
+  done: (id?: string) => void
 }) {
   const details = useRef<HTMLDetailsElement>(null)
-  const [input, update] = useState<Draft>({ title: '', offer: '', need: '', trial: '' })
+  const [input, update] = useState<Draft>(empty)
   const [as, role] = useState<Role>('buyer')
   const [output, result] = useState<{ text: string; ok: boolean }>()
   const [editing, edit] = useState(false)
+  const [terms, setTerms] = useState(blankTerms)
+  const [saved, setSaved] = useState(readDraft)
+  const [savedId, setSavedId] = useState<number>()
+  const [notice, inform] = useState('')
+  const [review, preview] = useState<Offer>()
+  const [setup, show] = useState(false)
+  const termsArea = useRef<HTMLDivElement>(null)
   const t = labels[lang]
+  const w = shareCopy[lang]
+  const dirty =
+    as !== 'buyer' || Object.values(input).some(Boolean) || Object.values(terms).some(Boolean)
+  function save() {
+    const old = readDraft()
+    if (old && old.savedAt !== savedId && !confirm(w.replace)) return
+    const next = { as, input, terms, savedAt: Date.now() }
+    if (!write(draftKey, next)) return inform(w.storage)
+    setSaved(next)
+    setSavedId(next.savedAt)
+    inform(w.saved)
+  }
+  function restore() {
+    const latest = readDraft()
+    setSaved(latest)
+    if (!latest || (dirty && !confirm(w.resume))) return
+    update(latest.input)
+    setTerms(latest.terms)
+    show(Object.values(latest.terms).some(Boolean))
+    role(latest.as)
+    setSavedId(latest.savedAt)
+    inform('')
+    result(undefined)
+    focusDraft()
+  }
+  function forget() {
+    if (!saved || !confirm(w.discard)) return
+    if (readDraft()?.savedAt === saved.savedAt && !write(draftKey, null)) return inform(w.storage)
+    setSaved(readDraft())
+    inform('')
+  }
+  function finish(id?: string) {
+    if (savedId && readDraft()?.savedAt === savedId) write(draftKey, null)
+    setSaved(readDraft())
+    setSavedId(undefined)
+    update(empty)
+    role('buyer')
+    setTerms(blankTerms)
+    show(false)
+    preview(undefined)
+    edit(false)
+    result(undefined)
+    inform('')
+    if (details.current) details.current.open = false
+    done(id)
+  }
   const brief = makeBrief(input, as, lang, feed)
+  const offer = brief && composeProject(brief, terms, lang)
   const keys = Object.keys(fields) as (keyof Draft)[]
   function startTrial(draft: Draft) {
-    if (
-      (as !== 'buyer' || Object.values(input).some(Boolean)) &&
-      !window.confirm(trials[lang].replace)
-    )
-      return
+    if (dirty && !window.confirm(trials[lang].replace)) return
     update(draft)
     role('buyer')
+    setTerms(blankTerms)
+    show(false)
+    setSavedId(undefined)
+    inform('')
     result(undefined)
+    focusDraft()
+  }
+  function focusDraft() {
     if (details.current) {
       details.current.open = true
       details.current.querySelector('input')?.focus({ preventScroll: true })
@@ -42,7 +109,32 @@ export function GlobalBrief({
   }
   return (
     <>
-      <details className="world-brief" ref={details}>
+      {saved && (
+        <div className="world-filters world-local">
+          <button type="button" onClick={restore}>
+            {w.restore}
+          </button>
+          <button type="button" onClick={forget}>
+            {w.forget}
+          </button>
+        </div>
+      )}
+      {search && (
+        <button
+          type="button"
+          className="world-from-search"
+          onClick={() =>
+            startTrial({
+              ...empty,
+              title: search.slice(0, 64).replace(/[\uD800-\uDBFF]$/, ''),
+              need: search,
+            })
+          }
+        >
+          {w.start} ↗
+        </button>
+      )}
+      <details id="start-project" className="world-brief" ref={details} onChange={() => inform('')}>
         <summary>{t.action}</summary>
         <p>{t.notice}</p>
         <div className="world-fields">
@@ -74,7 +166,32 @@ export function GlobalBrief({
           })}
         </div>
         {!brief && <p>{t.missing}</p>}
+        {setup && (
+          <div ref={termsArea} className="world-terms">
+            <h3>{w.next}</h3>
+            <WorldTerms lang={lang} terms={terms} change={setTerms} />
+          </div>
+        )}
         <div className="world-filters">
+          {setup ? (
+            <button type="button" disabled={!offer} onClick={() => offer && preview(offer)}>
+              {w.preview}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!brief}
+              onClick={() => {
+                show(true)
+                requestAnimationFrame(() => termsArea.current?.querySelector('input')?.focus())
+              }}
+            >
+              {w.next}
+            </button>
+          )}
+          <button type="button" disabled={!dirty} onClick={save}>
+            {w.save}
+          </button>
           <button
             type="button"
             disabled={!brief}
@@ -94,6 +211,15 @@ export function GlobalBrief({
             {t.next} ↗
           </button>
         </div>
+        {notice && <p role="status">{notice}</p>}
+        {review && (
+          <WorldReview
+            lang={lang}
+            offer={review}
+            close={() => preview(undefined)}
+            complete={finish}
+          />
+        )}
         {brief && output && !output.ok && output.text === brief.text && (
           <textarea
             readOnly
@@ -107,16 +233,7 @@ export function GlobalBrief({
           brief &&
           createPortal(
             <Suspense fallback={<p>{copy[lang].busy}</p>}>
-              <Editor
-                brief={brief}
-                close={() => edit(false)}
-                done={() => {
-                  edit(false)
-                  update({ title: '', offer: '', need: '', trial: '' })
-                  result(undefined)
-                  done()
-                }}
-              />
+              <Editor brief={brief} terms={terms} close={() => edit(false)} done={finish} />
             </Suspense>,
             document.body,
           )}

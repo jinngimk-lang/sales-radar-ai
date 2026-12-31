@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ArrowUp, Captions, ChevronDown, RotateCcw, Timer } from 'lucide-react'
 import type { Draft } from './brief'
+import { shareCopy } from './worldText'
 import { copy, type Locale } from './globalCopy'
 import {
   trials,
@@ -37,7 +38,7 @@ export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Dra
   }
 
   return (
-    <section className="world-demo">
+    <section className="world-demo" id="try">
       <h2>{c.examples}</h2>
       <div className="world-trial-options">
         {(['captions', 'cycle'] as const).map((key) => (
@@ -127,7 +128,7 @@ export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Dra
           </button>
         </div>
       </div>
-      <p>{c.note}</p>
+      <p>{shareCopy[lang].language}</p>
     </section>
   )
 }

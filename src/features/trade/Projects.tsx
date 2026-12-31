@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Ledger, type Entry } from './Interaction'
 import { gallery, problem } from './publishing'
 import { X, UsersRound, Lightbulb } from 'lucide-react'
+import { preferredApplication } from './openRoles'
 import { applicationStatus, crewProgress } from './crewProgress'
 import './crew.css'
 type Seat = {
@@ -382,7 +383,7 @@ type Candidate = {
   proposal: string
   accepted: boolean
 }
-type State = {
+export type CrewState = {
   deal?: Entry
   ledger: Entry[]
   direct?: boolean
@@ -400,8 +401,18 @@ type State = {
     agreed?: number[]
   }[]
 }
-export function Crew({ id, project }: { id: string; project: Project }) {
-  const [state, set] = useState<State>()
+export function Crew({
+  id,
+  project,
+  worker = '',
+  onProject,
+}: {
+  onProject?: (project: Project) => void
+  id: string
+  project: Project
+  worker?: string
+}) {
+  const [state, set] = useState<CrewState>()
   const [editing, edit] = useState<Project>()
   const [busy, wait] = useState(false)
   const [err, warn] = useState('')
@@ -418,8 +429,15 @@ export function Crew({ id, project }: { id: string; project: Project }) {
     wait(true)
     warn('')
     try {
-      const data = await gallery<State>('project', { id, command, version: p.version, ...input })
+      const data = await gallery<CrewState>('project', {
+        id,
+        command,
+        version: p.version,
+        ...input,
+      })
       set(data)
+      if (data.project.version !== project.version || data.project.locked !== project.locked)
+        onProject?.(data.project)
       if (command !== 'say') edit(undefined)
       return true
     } catch (e) {
@@ -434,6 +452,7 @@ export function Crew({ id, project }: { id: string; project: Project }) {
   }, [id])
   const mine = state?.applications[0]
   const open = p.seats.map((s, i) => ({ ...s, i })).filter((s) => s.i && !s.taken)
+  const preference = preferredApplication(p, worker)
   const progress = state && crewProgress(state)
   const applications = state?.applications
     .slice()
@@ -495,7 +514,7 @@ export function Crew({ id, project }: { id: string; project: Project }) {
           >
             <label>
               应募分工
-              <select name="slot">
+              <select name="slot" defaultValue={preference.slot}>
                 {open.map((s) => (
                   <option key={s.i} value={s.i}>
                     {s.job} · {s.share}%
@@ -505,7 +524,7 @@ export function Crew({ id, project }: { id: string; project: Project }) {
             </label>
             <label>
               参与方式
-              <select name="worker">
+              <select name="worker" defaultValue={preference.mode}>
                 {Object.entries(workerLabels).map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}

@@ -246,6 +246,45 @@ class CollaborationJourney(TestCase):
             "已结束", self.gallery(OTHER, "ask", status=400, **question)["error"]
         )
 
+    def test_public_opening_to_authorized_agent_application(self):
+        self.invite(False)
+        link = f"/api/trade/feed?id={self.team}&worker=agent"
+        original = self.api.get(link).json()["items"][0]["openings"][0]
+        self.act(
+            CHANNEL,
+            "revise",
+            shares=[60, 40],
+            basis="到账扣除退款",
+            milestone="周二演示",
+        )
+        token = self.gallery(OTHER, "grant", scope="inquiry", consent=True)["token"]
+
+        def apply(opening, status):
+            return self.post(
+                "automation",
+                "apply",
+                grant=token,
+                id=self.team,
+                version=opening["version"],
+                status=status,
+                **{**APPLICATION, "slot": opening["slot"]},
+            )
+
+        self.assertIn("刷新", apply(original, 400)["error"])
+        latest = self.api.get(link).json()["items"][0]["openings"][0]
+        self.assertEqual((latest["version"], latest["share"]), (2, 40))
+        apply(latest, 200)
+        public = self.api.get(link).json()["items"][0]
+        self.assertNotIn("_crew", public)
+        self.assertNotIn(APPLICATION["proposal"], str(public))
+        application = self.act(CHANNEL, "read")["applications"][0]
+        self.assertEqual(application["worker"], "agent")
+        self.act(CHANNEL, "admit", version=2, application=application["id"])
+        self.assertEqual(self.api.get(link).json()["emptyReason"], "no_match")
+        record = self.api.get(f"/api/trade/feed?id={self.team}").json()["items"][0]
+        self.assertEqual(record["openings"], [])
+        self.assertFalse(record["project"]["locked"])
+
     def test_separate_agent_permissions_and_revocation(self):
         self.invite(False)
         token = self.gallery(

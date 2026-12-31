@@ -21,7 +21,14 @@ from radar_api.agent import (
     prompt,
     reserve,
 )
-from radar_api.gallery import SLOTS, VIEWS, automation, discovery_filters, gallery
+from radar_api.gallery import (
+    SLOTS,
+    VIEWS,
+    automation,
+    discovery_filters,
+    gallery,
+    public_openings,
+)
 from radar_api.inspiration import scan
 from radar_api.rooms import ROLES, Invalid, check, field, identifier, room
 
@@ -103,12 +110,15 @@ def dispatch(op, b, ip, authorization=""):
             check(video in ("true", "false"), "video: true, false")
             video = video == "true"
         filters = discovery_filters({**b, "video": video})
+        post_id = identifier(b["id"]) if "id" in b else None
         with connect() as db:
             data = gallery(
                 db,
                 {
                     "action": "list",
                     "query": b.get("q", ""),
+                    "ids": [post_id] if post_id else None,
+                    "publicOnly": True,
                     **filters,
                     "topic": b.get("topic", ""),
                     "page": int(b.get("page", 0)),
@@ -125,6 +135,8 @@ def dispatch(op, b, ip, authorization=""):
                     or b.get("topic", "").strip()
                     or filters["role"]
                     or filters["kind"]
+                    or filters["worker"]
+                    or post_id
                     or video is not None
                 )
                 else "no_public_posts"
@@ -132,6 +144,8 @@ def dispatch(op, b, ip, authorization=""):
         for item in data["items"]:
             item.pop("mine", None)
             item["path"] = "/app/home?card=" + item["id"]
+            item["globalPath"] = "/app/global?card=" + item["id"]
+            item["openings"] = public_openings(item.get("project"), filters["worker"])
             if item.get("hasVideo"):
                 item["video"] = "/api/trade/photo?id=" + item["id"] + "&slot=demo"
             item["photos"] = {

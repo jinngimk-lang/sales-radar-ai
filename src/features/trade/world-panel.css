@@ -1,0 +1,313 @@
+.tako-world .world-dialog {
+  width: min(650px, 94vw);
+  max-width: 94vw;
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0 clamp(16px, 3vw, 30px) 24px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  color: #171c22;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+body:has(.world-dialog[open]) {
+  overflow: hidden;
+}
+.world-dialog::backdrop {
+  background: #10182385;
+  backdrop-filter: blur(3px);
+}
+.world-dialog > .world-listhead:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: center;
+  background: white;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.world-dialog > .world-listhead button {
+  color: #282e34;
+  width: 42px;
+  justify-content: center;
+}
+.world-summary {
+  margin: 18px 0;
+}
+.world-summary h3 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.world-summary dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.world-summary dt {
+  color: #526365;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.world-summary dd {
+  white-space: pre-wrap;
+  margin: 0;
+  font-weight: 400;
+}
+.world-summary .world-seat {
+  display: grid;
+  grid-template-columns: minmax(52px, 24%) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 15px;
+  background: #f4f6f7;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.world-seat span {
+  color: #456064;
+  font-size: 13px;
+}
+.world-seat small {
+  grid-column: 2/-1;
+}
+.world-consent {
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: #f7f3ec;
+  margin: 16px 0;
+}
+.world-consent label {
+  font-size: 15px;
+  font-weight: 600;
+}
+.tako-world .world-consent input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #145269;
+}
+.tako-world .world-consent p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.tako-world .world-filters button.world-primary {
+  background: #184960;
+  color: white;
+  padding: 10px 16px;
+}
+.tako-world .world-filters button.world-primary:hover {
+  background: #0e3a50;
+}
+.tako-world .world-alert {
+  color: #952b09;
+}
+.world-terms {
+  border-top: 1px solid #c7cfd4;
+  margin-bottom: 18px;
+  padding-top: 15px;
+}
+.world-terms h3 {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.world-allocation {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+.world-allocation small {
+  font-size: 14px;
+  color: #455660;
+}
+.world-local {
+  margin-top: 18px;
+}
+.tako-world .world-receipt {
+  padding: 14px 16px;
+  background: #e1f2e9;
+  border-radius: 14px;
+  color: #174d36;
+  font-weight: 650;
+}
+.tako-world .world-receipt a {
+  text-decoration: underline;
+}
+.tako-world .world-from-search {
+  color: #174764;
+  padding: 5px 0;
+  margin-top: 12px;
+}
+.tako-world .world-filters button {
+  white-space: normal;
+  text-align: start;
+  line-height: 1.35;
+}
+.tako-world .world-brief select {
+  text-overflow: ellipsis;
+}
+.tako-world button:focus-visible,
+.tako-world :is(input, textarea, a, summary, select):focus-visible {
+  outline: 2px solid #b7401c;
+  outline-offset: 3px;
+}
+
+.tako-world .world-scopes {
+  margin-bottom: 16px;
+}
+.world-dialog .world-photo {
+  display: block;
+  max-width: 100%;
+  min-height: 80px;
+  max-height: 330px;
+  margin: 12px auto;
+  border-radius: 12px;
+  object-fit: contain;
+}
+.world-dialog .world-more {
+  display: inline-flex;
+  color: #174764;
+  text-decoration: underline;
+  margin-top: 18px;
+}
+.world-team {
+  border-top: 1px solid var(--line);
+  margin: 18px 0 0;
+  padding-top: 10px;
+}
+.world-team h3 {
+  font-size: 18px;
+  font-weight: 650;
+  margin-block: 14px;
+}
+.tako-world .world-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: #f3f7fa;
+  box-shadow: none;
+  border: 0;
+  padding: 16px;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.tako-world .world-entry fieldset {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.tako-world .world-entry h4 {
+  font-weight: 650;
+  font-size: 17px;
+}
+.tako-world .world-entry label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.tako-world .world-entry :is(input, textarea, select) {
+  color: inherit;
+  border: 1px solid #c7cfd4;
+  border-radius: 8px;
+  padding: 10px;
+  background: white;
+  font-size: 16px;
+  font-weight: 400;
+  min-width: 0;
+  width: 100%;
+}
+.tako-world .world-entry button {
+  justify-self: start;
+  white-space: normal;
+  text-align: left;
+  padding-block: 8px;
+}
+.tako-world .world-entry p {
+  font-size: 14px;
+  margin: 3px 0;
+}
+.world-application,
+.world-log > div {
+  margin: 12px 0;
+  padding: 12px 15px;
+  background: #f4f6f7;
+  border-radius: 12px;
+}
+.world-application strong {
+  display: block;
+  color: #165f51;
+  margin-top: 6px;
+}
+.world-log p,
+.world-application p {
+  white-space: pre-wrap;
+}
+.world-team .world-filters button {
+  padding-block: 7px;
+}
+.world-team .world-filters strong {
+  font-weight: 550;
+  font-size: 15px;
+}
+
+.tako-world .world-shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 12px;
+}
+.tako-world .world-shortcuts :is(button, a) {
+  color: #174764;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 14px;
+}
+.tako-world .world-shortcuts :is(button, a):hover {
+  text-decoration: underline;
+}
+.tako-world .world-list .world-vacancy {
+  margin-top: 10px;
+  color: #145248;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tako-world .world-intro {
+  padding-bottom: 20px;
+}
+.tako-world #try {
+  scroll-margin-top: 18px;
+}
+
+.tako-world .world-agent-link {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--accent);
+}
+.tako-world .world-vacancy small {
+  display: block;
+  color: #425657;
+  font-weight: 500;
+  margin-bottom: 0;
+}
+.tako-world .world-agent-link button {
+  text-align: start;
+  white-space: normal;
+}
+.tako-world .world-agent-link input {
+  max-width: 100%;
+  font-size: 16px;
+}

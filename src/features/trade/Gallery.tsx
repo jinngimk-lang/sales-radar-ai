@@ -1,5 +1,7 @@
 import { DemoLab, DemoPoster } from './DemoLab'
 import { TeamMap, Milestone } from './Projects'
+import { forgetProject, readProject, saveProject, type LocalProject } from './projectDraft'
+import { matchingRoles } from './openRoles'
 import { editorialMatches, projectStart, shortText } from './journey'
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type FormEvent } from 'react'
 import {
@@ -397,6 +399,7 @@ export function Gallery(props: Props) {
   const justPosted = useRef(false)
   const projects = category === '组队与许愿' && mode === 'home'
   const [participating, joinFilter] = useState(false)
+  const [worker, setWorker] = useState('')
   const mine = category === '我的发布' && mode === 'home'
   const [authorRole, chooseRole] = useState('')
   const [videoOnly, chooseVideo] = useState(false)
@@ -413,6 +416,7 @@ export function Gallery(props: Props) {
   useEffect(() => {
     if (previousMode.current !== mode + '|' + props.product)
       filter(justPosted.current ? '我的发布' : '推荐')
+    setWorker('')
     chooseRole('')
     chooseVideo(false)
     previousMode.current = mode + '|' + props.product
@@ -440,6 +444,7 @@ export function Gallery(props: Props) {
       mine,
       projects,
       participating: projects && participating,
+      worker: projects ? worker : '',
       topic: mode === 'home' ? industry : '',
       role: mode === 'home' ? authorRole : '',
       video: mode === 'home' && videoOnly ? true : undefined,
@@ -474,6 +479,7 @@ export function Gallery(props: Props) {
     industry,
     projects,
     participating,
+    worker,
     category,
     authorRole,
     videoOnly,
@@ -596,7 +602,14 @@ export function Gallery(props: Props) {
       send(false)
     }
   }
+  const [draft, setDraft] = useState(readProject)
+  useEffect(() => {
+    const sync = () => setDraft(readProject())
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
   const [preset, setPreset] = useState<{
+    saved?: LocalProject
     product: string
     stage: number
     kind: Kind
@@ -643,6 +656,36 @@ export function Gallery(props: Props) {
   )
   return (
     <>
+      {mode === 'home' && draft && (
+        <aside className="resume-project" aria-label="本机项目草稿">
+          <span>本机草稿 · {draft.product || draft.title || '未命名项目'}</span>
+          <button
+            className="text-link"
+            onClick={() => {
+              setPreset({
+                product: draft.product,
+                stage: -1,
+                kind: draft.project.kind,
+                sketch: draft,
+                saved: draft,
+              })
+              props.publish()
+            }}
+          >
+            继续编辑草稿
+          </button>
+          <button
+            className="text-link"
+            onClick={() => {
+              if (!confirm('删除本机保存的项目草稿？')) return
+              if (!forgetProject(draft.savedAt)) props.notify('草稿已变化或本机存储不可用，请核对')
+              setDraft(readProject())
+            }}
+          >
+            删除草稿
+          </button>
+        </aside>
+      )}
       {mode === 'home' && category === '推荐' && !term && (
         <div className="start-paths" role="group" aria-label="发起合作">
           {paths.map(([as, Icon, label, hint]) => (
@@ -667,6 +710,7 @@ export function Gallery(props: Props) {
                 onClick={() => {
                   if (c === category) reload((n) => n + 1)
                   filter(c)
+                  setWorker('')
                   chooseRole('')
                   chooseVideo(false)
                   expand(false)
@@ -750,9 +794,24 @@ export function Gallery(props: Props) {
       {projects && (
         <div className="project-nav">
           <div>
-            <b>有产品，找搭档。只有想法，也能开始。</b>
-            <p>让人和 Agent 一起做项目，先谈分工和分成。</p>
+            <b>有想法或资源，就能找搭档。</b>
+            <p>先约一次试做，再确认分工和分成。</p>
           </div>
+          <select
+            className="team-mode"
+            aria-label="筛选招募岗位"
+            value={worker}
+            onChange={(e) => {
+              setWorker(e.target.value)
+              next(0)
+            }}
+          >
+            <option value="">全部项目</option>
+            <option value="any">仅看有空位</option>
+            <option value="human">可由真人参与</option>
+            <option value="agent">可由智能体交付</option>
+            <option value="hybrid">可由人机协作</option>
+          </select>
           <button
             className="tr-btn"
             aria-pressed={participating}
@@ -826,11 +885,13 @@ export function Gallery(props: Props) {
           <b>
             {pool.length
               ? '项目起草示例'
-              : participating
-                ? '你还没有加入项目'
-                : industry
-                  ? '该行业暂时没有项目'
-                  : '从你手头有的资源开始'}
+              : worker || term || limited
+                ? '没有符合这些条件的项目'
+                : participating
+                  ? '你还没有加入项目'
+                  : industry
+                    ? '该行业暂时没有项目'
+                    : '从你手头有的资源开始'}
           </b>
           <p>这三张是起草示例。选一张改成自己的项目，预览后再发布。</p>
           <div className="project-examples">
@@ -926,8 +987,7 @@ export function Gallery(props: Props) {
                       ? '已归档 · 仅成员可见'
                       : x.post.project.locked
                         ? '全员已确认'
-                        : x.post.project.seats
-                            .filter((s) => !s.taken)
+                        : matchingRoles(x.post.project, projects ? worker : '')
                             .map((s) => s.job + ' ' + s.share + '%')
                             .join(' · ') || '等待全员确认'}
                 </div>
@@ -1017,6 +1077,12 @@ export function Gallery(props: Props) {
               ) : (
                 <div className="card-tools">
                   <CopyButton value={cardLink(item, stage)} label="复制链接" />
+                  {item.post && !item.post.archived && !item.post.privateInvite && (
+                    <CopyButton
+                      value={new URL('/api/trade/feed?id=' + item.id, location.origin).href}
+                      label="复制智能体链接"
+                    />
+                  )}
                   {!item.pair && bookmark(item)}
                 </div>
               )}
@@ -1085,7 +1151,23 @@ export function Gallery(props: Props) {
                   </a>
                 )}
                 {item.post.project && (
-                  <Crew key={item.id} project={item.post.project} id={item.id} />
+                  <Crew
+                    key={item.id}
+                    project={item.post.project}
+                    onProject={(project) => {
+                      setPosts((current) =>
+                        current.map((x) =>
+                          x.id === item.id && x.post ? { ...x, post: { ...x.post, project } } : x,
+                        ),
+                      )
+                      if (projects && worker && !matchingRoles(project, worker).length) {
+                        next(0)
+                        reload((n) => n + 1)
+                      }
+                    }}
+                    id={item.id}
+                    worker={projects ? worker : ''}
+                  />
                 )}
                 {!item.post.archived && (
                   <>
@@ -1250,6 +1332,13 @@ export function Gallery(props: Props) {
       {props.publishing && (
         <Composer
           role={role}
+          savedDraft={preset?.saved}
+          onSave={() => {
+            setDraft(readProject())
+            setPreset(undefined)
+            props.close()
+            props.notify('项目已存到本机，可在广场继续编辑')
+          }}
           initialRole={preset?.role}
           initialTrial={preset?.trial}
           initialNeed={preset?.need || (!preset && projectStart(props.request).need) || ''}
@@ -1263,6 +1352,10 @@ export function Gallery(props: Props) {
             props.close()
           }}
           done={(privateInvite) => {
+            if (preset?.saved) {
+              forgetProject(preset.saved.savedAt)
+              setDraft(readProject())
+            }
             props.notify(
               privateInvite ? '已向原作者发送定向邀请' : '发布成功，可在「我的发布」查看',
             )
@@ -1284,6 +1377,8 @@ export function Gallery(props: Props) {
 }
 
 export function Composer({
+  savedDraft,
+  onSave,
   sketch,
   source,
   initialKind,
@@ -1292,10 +1387,13 @@ export function Composer({
   initialRole,
   initialNeed,
   initialTrial,
+  initialByline,
   role,
   close,
   done,
 }: {
+  savedDraft?: LocalProject
+  onSave?: () => void
   sketch?: Sketch
   source?: Listing
   initialKind: Kind
@@ -1304,9 +1402,10 @@ export function Composer({
   initialRole?: Role
   initialNeed?: string
   initialTrial?: string
+  initialByline?: string
   role: Role
   close: () => void
-  done: (privateInvite: boolean) => void
+  done: (privateInvite: boolean, id: string) => void
 }) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [project, setProject] = useState(() => {
@@ -1412,7 +1511,7 @@ export function Composer({
   const variant = frame === 0 && !isView ? stage : -1
   const [customTeam, setCustomTeam] = useState(!!sketch)
   const [suggested, setSuggested] = useState<string[]>([])
-  const [topic, setTopic] = useState<string | undefined>()
+  const [topic, setTopic] = useState<string | undefined>(savedDraft?.topic)
   const team = teamPlan(product, resource, as, kind === 'wish')
   const direct = !!source && !source.mine && inviteOwner && limited && isProject
   if (direct)
@@ -1685,13 +1784,13 @@ export function Composer({
     alert('')
     wait(true)
     try {
-      await gallery('publish', {
+      const response = await gallery<{ id: string }>('publish', {
         ...review,
         clip,
         photos: logo && coverData ? { ...photos, logo } : photos,
         consent: true,
       })
-      done(!!review.privateInvite)
+      done(!!review.privateInvite, response.id)
     } catch (e) {
       alert(problem(e))
     } finally {
@@ -1699,6 +1798,34 @@ export function Composer({
     }
   }
   const edited = useRef(false)
+  const editor = useRef<HTMLFormElement>(null)
+  const canSave = onSave && isProject && !source && !review
+  function saveAndClose() {
+    if (!canSave || busy || making || polishing || !editor.current) return
+    const form = new FormData(editor.current)
+    if (
+      (coverData || clip || logo || form.get('email') || form.get('links')) &&
+      !confirm('仅保存文字、署名和分工。图片、视频和公开联系方式不会保存，仍要退出吗？')
+    )
+      return
+    if (
+      saveProject(
+        {
+          product,
+          title,
+          note,
+          description,
+          resource,
+          role: as,
+          project,
+          byline: String(form.get('byline') || ''),
+          topic: String(form.get('topic') || ''),
+        },
+        savedDraft?.savedAt,
+      )
+    )
+      onSave()
+  }
   function cancel() {
     if (busy) return
     if ((making || polishing) && !confirm('正在生成，关闭后可能仍会扣除额度。确认放弃草稿？'))
@@ -1706,8 +1833,10 @@ export function Composer({
     if (making || polishing) return close()
     if (review) return preview(undefined)
     if (
-      (!edited.current && !coverData && !customTeam && !clip && !logo && !undo) ||
-      confirm('关闭后本次草稿将丢失，继续关闭？')
+      (!edited.current && !coverData && (!customTeam || !!sketch) && !clip && !logo && !undo) ||
+      confirm(
+        canSave ? '放弃本次修改？取消后可选择「保存并退出」。' : '关闭后本次草稿将丢失，继续关闭？',
+      )
     )
       close()
   }
@@ -1875,6 +2004,7 @@ export function Composer({
           </>
         )}
         <form
+          ref={editor}
           hidden={!!review}
           onSubmit={submit}
           onChange={() => {
@@ -1887,7 +2017,20 @@ export function Composer({
               {slow ? '可切换标签页，完成后自动显示，请勿刷新' : '可继续编辑'}
             </div>
           )}
-          {sketch && (
+          {canSave && (
+            <div className="save-project">
+              <small>{savedDraft ? '已恢复本机草稿' : '文字、署名和分工只存本机'}</small>
+              <button
+                type="button"
+                disabled={busy || making || polishing}
+                onClick={saveAndClose}
+                className="text-link"
+              >
+                保存并退出
+              </button>
+            </div>
+          )}
+          {sketch && !savedDraft && (
             <p className="fine">
               {sketch.cue ? '示例草稿' : '合作草稿'} · 请按实际情况改写资源、分工和验收条件。
             </p>
@@ -2543,7 +2686,7 @@ export function Composer({
               required
               name="byline"
               maxLength={40}
-              defaultValue=""
+              defaultValue={savedDraft?.byline || initialByline || ''}
               placeholder="公司、团队或个人称呼"
             />
           </label>
@@ -2583,6 +2726,16 @@ export function Composer({
             <Check />
             预览发布
           </button>
+          {canSave && (
+            <button
+              type="button"
+              disabled={busy || making || polishing}
+              onClick={saveAndClose}
+              className="tr-btn"
+            >
+              保存草稿并退出
+            </button>
+          )}
         </form>
         {error && review && <p role="alert">{error}</p>}
       </div>

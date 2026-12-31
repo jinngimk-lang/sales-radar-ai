@@ -19,7 +19,13 @@ path = "/api/trade/feed"
 @patch.dict(os.environ, TRADE_DATABASE_URL="offline-test-only")
 class FeedContract(unittest.TestCase):
     def test_invalid_filters_fail_before_accessing_storage(self):
-        for params in [{"role": "owner"}, {"video": "maybe"}, {"kind": "private"}]:
+        for params in [
+            {"role": "owner"},
+            {"video": "maybe"},
+            {"kind": "private"},
+            {"worker": "staff"},
+            {"id": "not-a-public-id"},
+        ]:
             with self.subTest(params=params), patch.object(radar, "connect") as db:
                 response = api.get(path, params=params)
                 self.assertEqual(response.status_code, 400)
@@ -37,10 +43,11 @@ class FeedContract(unittest.TestCase):
         }
         filters = manifest["discovery"]["filters"]
         self.assertEqual(
-            set(parameters), {"role", "video", "kind", "q", "topic", "page"}
+            set(parameters),
+            {"role", "video", "kind", "q", "topic", "page", "worker", "id"},
         )
         self.assertEqual(set(filters), set(parameters))
-        for k in ("role", "kind"):
+        for k in ("role", "kind", "worker"):
             self.assertEqual(parameters[k]["enum"], filters[k])
 
     def test_empty_reason_and_privacy(self):
@@ -53,6 +60,7 @@ class FeedContract(unittest.TestCase):
                 ("?role=broker", "no_match"),
                 ("?video=true", "no_match"),
                 ("?kind=team", "no_match"),
+                ("?worker=agent", "no_match"),
                 ("?role=buyer&page=1", "end_of_results"),
             ]:
                 with self.subTest(suffix=suffix):
@@ -170,3 +178,93 @@ class FeedDatabase(unittest.TestCase):
                 json={"action": "list", "role": "broker", "video": True},
             ).json()
             self.assertEqual([x["id"] for x in listing["items"]], [selected])
+
+    def test_real_openings_before_pagination_and_no_private_applicants(self):
+        with (
+            psycopg.connect(os.environ["TAKO_TEST_DSN"]) as db,
+            patch.object(radar, "connect", return_value=nullcontext(db)),
+        ):
+            db.execute("""CREATE TEMP TABLE radar_posts (
+                id uuid, created timestamp, owner text, visible boolean, body jsonb
+            ) ON COMMIT DROP""")
+
+            def add(*modes, hidden=False, taken=False, locked=False, declined=False):
+                seats = [{"job": "Lead", "taken": True, "share": 40}]
+                for mode in modes:
+                    entry = {"job": "Integration", "share": 20, "taken": taken}
+                    if mode:
+                        entry["mode"] = mode
+                    seats.append(entry)
+                post = {
+                    "title": "Robot arm",
+                    "role": "seller",
+                    "slots": [],
+                    "_crew": {"private": "ignore"},
+                    "project": {
+                        "kind": "team",
+                        "seats": seats,
+                        "version": 5,
+                        "locked": locked,
+                        "declined": declined,
+                    },
+                }
+                if hidden:
+                    post["_recipient"] = "private"
+                uid = uuid4()
+                db.execute(
+                    "INSERT INTO pg_temp.radar_posts VALUES (%s,clock_timestamp(),'seller',true,%s)",
+                    (uid, Jsonb(post)),
+                )
+                return str(uid)
+
+            any_role = add("")
+            mixed = add("hybrid", "human", "agent")
+            only_person = add("human")
+            private = add("agent", hidden=True)
+            add("agent", locked=True)
+            add("agent", declined=True)
+            for _ in range(27):
+                add("agent", taken=True)
+            for mode in ("agent", "hybrid", "human", "any"):
+                response = api.get(
+                    path,
+                    params={
+                        "worker": mode,
+                        "kind": "team",
+                        "role": "seller",
+                        "q": "机械臂",
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+                result = response.json()
+                self.assertFalse(result["more"])
+                ids = {x["id"] for x in result["items"]}
+                expected = {any_role, mixed}
+                if mode in ("human", "any"):
+                    expected.add(only_person)
+                self.assertEqual(ids, expected)
+                chosen = next(x for x in result["items"] if x["id"] == mixed)
+                self.assertNotIn("_crew", chosen)
+                self.assertEqual(
+                    [r["slot"] for r in chosen["openings"]],
+                    {"agent": [3], "human": [2], "hybrid": [1], "any": [1, 2, 3]}[mode],
+                )
+                self.assertTrue(all(r["version"] == 5 for r in chosen["openings"]))
+                self.assertTrue(chosen["globalPath"].endswith(mixed))
+                general = next(x for x in result["items"] if x["id"] == any_role)
+                self.assertEqual(general["openings"][0]["mode"], "any")
+            self.assertEqual(
+                api.get(path + "?worker=agent&role=buyer").json()["emptyReason"],
+                "no_match",
+            )
+            self.assertEqual(api.get(path).json()["items"][0]["openings"], [])
+            record = api.get(path, params={"id": mixed, "worker": "human"}).json()
+            self.assertEqual([row["id"] for row in record["items"]], [mixed])
+            self.assertEqual(record["items"][0]["openings"][0]["slot"], 2)
+            unknown = api.get(path, params={"id": str(uuid4())}).json()
+            self.assertEqual(unknown["emptyReason"], "no_match")
+            self.assertEqual(api.get(path, params={"id": private}).json(), unknown)
+            db.execute(
+                "UPDATE pg_temp.radar_posts SET visible=false WHERE id=%s", (mixed,)
+            )
+            self.assertEqual(api.get(path, params={"id": mixed}).json(), unknown)

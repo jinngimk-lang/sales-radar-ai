@@ -1,17 +1,20 @@
-import json, unittest
+import json
+import unittest
 from unittest.mock import patch
-from radar_api import agent, inspiration as news, gallery
+
+from radar_api import agent, gallery
+from radar_api import inspiration as news
 from radar_api.rooms import Invalid
 from scripts.test_views import photo
 
 
 class Fresh(unittest.TestCase):
     def test_requested_product_takes_priority_over_customer_context(self):
-        for query in ('有仓储客户，找机械臂', 'warehouse, looking for robot arm'):
+        for query in ("有仓储客户，找机械臂", "warehouse, looking for robot arm"):
             words = gallery.intent_terms(query)
-            self.assertIn('%机械臂%', words)
-            self.assertNotIn('%仓库%', words)
-        self.assertIn('%仓库%', gallery.intent_terms('仓储'))
+            self.assertIn("%机械臂%", words)
+            self.assertNotIn("%仓库%", words)
+        self.assertIn("%仓库%", gallery.intent_terms("仓储"))
 
     def row(self, category, title):
         return {
@@ -39,14 +42,14 @@ class Fresh(unittest.TestCase):
                 self.assertIn(group, [r["category"] for r in b["items"]])
 
     def test_scene_label_and_sources(self):
-        a = dict(
-            title="示例",
-            product="机械臂",
-            byline="样机",
-            role="seller",
-            description="试点",
-            photos={"front": photo(), "aiScene": photo()},
-        )
+        a = {
+            "title": "示例",
+            "product": "机械臂",
+            "byline": "样机",
+            "role": "seller",
+            "description": "试点",
+            "photos": {"front": photo(), "aiScene": photo()},
+        }
         preview = gallery.prepare(a, True)["preview"]
         self.assertEqual(preview["slots"], ["front"])
         self.assertTrue(preview["hasScene"])
@@ -83,7 +86,13 @@ class Fresh(unittest.TestCase):
     def test_refresh_both_paths_before_reserving(self):
         from api import radar
 
-        req = dict(term="机械臂", role="seller", question="上料", stage=-1, live=False)
+        req = {
+            "term": "机械臂",
+            "role": "seller",
+            "question": "上料",
+            "stage": -1,
+            "live": False,
+        }
         with (
             patch.object(news, "scan", return_value={"items": []}) as text_scan,
             patch.object(radar, "scan", return_value={"items": []}) as image_scan,
@@ -100,7 +109,13 @@ class Fresh(unittest.TestCase):
             quota.assert_not_called()
 
     def test_prompt_excludes_templates(self):
-        req = dict(term="机械臂", role="seller", question="上料", stage=2, live=True)
+        req = {
+            "term": "机械臂",
+            "role": "seller",
+            "question": "上料",
+            "stage": 2,
+            "live": True,
+        }
         with patch.object(
             news,
             "scan",
@@ -121,9 +136,13 @@ class Fresh(unittest.TestCase):
     def test_scene_render_passes_product_and_verified_story_only(self):
         from api import radar
 
-        req = dict(
-            term="机械臂", scene="工厂", inspiration="新闻", photo="demo", consent=True
-        )
+        req = {
+            "term": "机械臂",
+            "scene": "工厂",
+            "inspiration": "新闻",
+            "photo": "demo",
+            "consent": True,
+        }
         with (
             patch.object(
                 radar,
@@ -188,30 +207,30 @@ class Ledger(unittest.TestCase):
         from radar_api import project
 
         self.update = project.update
-        self.body = dict(
-            privateInvite=True,
-            _recipient="maker",
-            project=project.plan(
-                dict(
-                    kind="team",
-                    seats=[
-                        dict(job="渠道", share=35),
-                        dict(job="交付", share=65, mode="hybrid", task="验收"),
+        self.body = {
+            "privateInvite": True,
+            "_recipient": "maker",
+            "project": project.plan(
+                {
+                    "kind": "team",
+                    "seats": [
+                        {"job": "渠道", "share": 35},
+                        {"job": "交付", "share": 65, "mode": "hybrid", "task": "验收"},
                     ],
-                    basis="净回款",
-                    milestone="验收",
-                )
+                    "basis": "净回款",
+                    "milestone": "验收",
+                }
             ),
-        )
-        self.values = dict(
-            revision=0,
-            paid=1000000,
-            refund=100000,
-            cost=300000,
-            label="A",
-            proof="receipt",
-            currency="CNY",
-        )
+        }
+        self.values = {
+            "revision": 0,
+            "paid": 1000000,
+            "refund": 100000,
+            "cost": 300000,
+            "label": "A",
+            "proof": "receipt",
+            "currency": "CNY",
+        }
 
     def send(self, who, cmd, **kw):
         return self.update(
@@ -266,6 +285,6 @@ class Ledger(unittest.TestCase):
     def test_deal_identity(self):
         self.lock()
         self.send("sales", "deal", **self.values)
-        for diff in [dict(currency="USD"), dict(label="B")]:
+        for diff in [{"currency": "USD"}, {"label": "B"}]:
             with self.assertRaises(Invalid):
                 self.send("sales", "deal", **dict(self.values, revision=1, **diff))

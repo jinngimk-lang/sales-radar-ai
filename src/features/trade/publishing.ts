@@ -1,4 +1,4 @@
-import { api, read, write } from './components'
+import { api, read, write } from './client'
 import type { Role } from './planner'
 
 export const pictures = {

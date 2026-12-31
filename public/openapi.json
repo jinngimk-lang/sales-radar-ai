@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TAKO public discovery and publishing",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "servers": [
     {
@@ -34,6 +34,22 @@
                           "role": { "type": "string", "enum": ["buyer", "seller", "broker"] },
                           "created": { "type": "string", "format": "date-time" },
                           "path": { "type": "string", "description": "Relative link to the original card." },
+                          "globalPath": { "type": "string", "description": "Localized relative card path. Optional lang=en, es, pt, fr, ja or zh." },
+                          "openings": {
+                            "type": "array",
+                            "description": "Matching vacancies at read time. Shares are proposals. A listing does not establish a budget.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "slot": { "type": "integer", "minimum": 1, "description": "Original zero-based seat index, never the captain." },
+                                "version": { "type": "integer", "minimum": 1 },
+                                "job": { "type": "string" },
+                                "task": { "type": "string" },
+                                "mode": { "enum": ["any", "human", "agent", "hybrid"] },
+                                "share": { "type": "integer", "minimum": 0, "maximum": 100 }
+                              }
+                            }
+                          },
                           "video": { "type": "string", "description": "Relative demo URL when present." },
                           "project": { "type": "object", "properties": { "kind": { "enum": ["team", "wish"] } } }
                         }
@@ -56,6 +72,12 @@
           }
         },
         "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Look up one public post by its canonical lowercase UUID. Private and unpublished posts return the same empty page as an unknown id.",
+            "schema": { "type": "string", "format": "uuid" }
+          },
           {
             "name": "q",
             "in": "query",
@@ -89,6 +111,12 @@
             "in": "query",
             "description": "Select a team recruiting partners or a wish describing a need.",
             "schema": { "type": "string", "enum": ["team", "wish"] }
+          },
+          {
+            "name": "worker",
+            "in": "query",
+            "description": "Only projects with available roles. Select any for all openings, or a mode for roles with that mode or no preference. Omit to include other posts.",
+            "schema": { "type": "string", "enum": ["any", "human", "agent", "hybrid"] }
           },
           {
             "name": "page",

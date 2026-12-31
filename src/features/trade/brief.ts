@@ -16,7 +16,8 @@ export const labels = {
     copied: 'Brief copied',
     missing: 'Complete all four fields to continue.',
     next: 'Continue in Chinese editor',
-    notice: 'Draft only. Leave out private details. Review roles and shares before publishing.',
+    notice:
+      'Prepare a draft here. Leave out private details and review roles and shares before publishing.',
     prompt:
       'Read public posts only. Compare possible partners, cite the original links and flag missing information. Do not publish, contact anyone or spend money.',
   },
@@ -35,7 +36,7 @@ export const labels = {
     missing: 'Completa los cuatro campos para continuar.',
     next: 'Seguir en el editor en chino',
     notice:
-      'Borrador privado. Omite datos sensibles. Revisa las funciones y el reparto antes de publicar.',
+      'Prepara un borrador sin datos privados. Revisa las funciones y el reparto antes de publicar.',
     prompt:
       'Lee solo publicaciones públicas. Compara posibles socios, cita los enlaces y señala las dudas. No publiques, contactes ni gastes dinero.',
   },
@@ -54,7 +55,7 @@ export const labels = {
     missing: 'Preencha os quatro campos para continuar.',
     next: 'Continuar no editor em chinês',
     notice:
-      'Apenas rascunho. Evite dados privados. Confira as funções e a divisão antes de publicar.',
+      'Crie um rascunho sem dados pessoais. Confira as funções e a divisão antes de publicar.',
     prompt:
       'Leia apenas publicações públicas. Compare parceiros, cite os links e indique o que falta. Não publique, não contate ninguém e não gaste dinheiro.',
   },
@@ -73,7 +74,7 @@ export const labels = {
     missing: 'Remplissez les quatre champs pour continuer.',
     next: 'Continuer dans l’éditeur chinois',
     notice:
-      'Brouillon uniquement. Évitez les données privées. Vérifiez les rôles et les parts avant publication.',
+      'Préparez un brouillon sans données privées. Vérifiez les rôles et la répartition avant de publier.',
     prompt:
       'Consulte uniquement les annonces publiques. Compare les partenaires, cite les liens et indique les inconnues. Ne publie rien, ne contacte personne et ne dépense rien.',
   },
@@ -91,7 +92,7 @@ export const labels = {
     copied: '下書きをコピーしました',
     missing: '4つの項目を入力してください。',
     next: '中国語の編集画面へ',
-    notice: '下書きです。個人情報は省き、公開前に役割と配分を確認してください。',
+    notice: '個人情報を省いて下書きを作り、公開前に役割と配分を確認してください。',
     prompt:
       '公開投稿だけを参照し、協力候補を比較してください。元のリンクと未確認点を示し、投稿、連絡、支払いは行わないでください。',
   },
@@ -109,7 +110,7 @@ export const labels = {
     copied: '草稿已复制',
     missing: '请先填完四项内容。',
     next: '进入中文编辑器',
-    notice: '这里只起草，不会自动发布。请省略隐私信息，发布前核对分工和分成。',
+    notice: '先起草并省略隐私信息，发布前核对分工和分成。',
     prompt: '只查公开帖子。比较潜在搭档，附上原帖链接和待确认的条件。不要发布、联系他人或付款。',
   },
 } as const
