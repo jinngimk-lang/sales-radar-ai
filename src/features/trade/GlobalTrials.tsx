@@ -1,21 +1,35 @@
 import { useRef, useState } from 'react'
-import { ArrowUp, Captions, ChevronDown, RotateCcw, Timer } from 'lucide-react'
-import type { Draft } from './brief'
+import { ArrowDown, ArrowUp, Captions, ChevronDown, RotateCcw, Store, Timer } from 'lucide-react'
+import { labels, type Draft } from './brief'
+import type { Role } from './planner'
+import { ExampleLink } from './ExampleLink'
+import {
+  contributions,
+  examples,
+  exampleTitle,
+  idea,
+  invitations,
+  type Example,
+} from './trialLinks'
 import { shareCopy } from './worldText'
 import { copy, type Locale } from './globalCopy'
-import {
-  trials,
-  trialDraft,
-  captionRepeat,
-  cycleEstimate,
-  initialCycle,
-  type TrialKind,
-} from './trialExamples'
+import { trials, trialDraft, captionRepeat, cycleEstimate, initialCycle } from './trialExamples'
 
-export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Draft) => void }) {
+export function GlobalTrials({
+  lang,
+  onUse,
+  featured,
+}: {
+  lang: Locale
+  onUse: (draft: Draft, role?: Role) => void
+  featured?: Example
+}) {
   const c = copy[lang]
   const t = trials[lang]
-  const [kind, select] = useState<TrialKind>()
+  const [open, select] = useState<Example>()
+  const kind = featured ?? open
+  const [supply, choose] = useState<(typeof contributions)[number]>('site')
+  const v = invitations[lang]
   const [line, setLine] = useState<string>()
   const [times, change] = useState(initialCycle)
   const panel = useRef<HTMLDivElement>(null)
@@ -29,9 +43,9 @@ export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Dra
     unit: mins ? 'minute' : 'second',
     maximumFractionDigits: mins ? 2 : 3,
   }).format(Math.abs(delta) / (mins ? 60 : 1))
-  const draft = kind && trialDraft(kind, lang, times)
+  const draft = kind === 'resource' ? idea(lang, supply) : kind && trialDraft(kind, lang, times)
 
-  function toggle(next: TrialKind) {
+  function toggle(next: Example) {
     if (kind === next) return select(undefined)
     select(next)
     requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest' }))
@@ -39,24 +53,68 @@ export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Dra
 
   return (
     <section className="world-demo" id="try">
-      <h2>{c.examples}</h2>
-      <div className="world-trial-options">
-        {(['captions', 'cycle'] as const).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-expanded={kind === key}
-            aria-controls="world-trial"
-            onClick={() => toggle(key)}
-          >
-            {key === 'captions' ? <Captions aria-hidden /> : <Timer aria-hidden />}
-            <strong>{key === 'captions' ? c.subtitle : c.robot}</strong>
-            <span>{key === 'captions' ? c.subtitleText : c.robotText}</span>
-            <ChevronDown aria-hidden />
-          </button>
-        ))}
-      </div>
+      {!featured && (
+        <>
+          <h2>{c.examples}</h2>
+          <div className="world-trial-options">
+            {examples.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-expanded={kind === key}
+                aria-controls="world-trial"
+                onClick={() => toggle(key)}
+              >
+                {key === 'captions' ? (
+                  <Captions aria-hidden />
+                ) : key === 'cycle' ? (
+                  <Timer aria-hidden />
+                ) : (
+                  <Store aria-hidden />
+                )}
+                <strong>{exampleTitle(lang, key)}</strong>
+                <span>
+                  {key === 'captions' ? c.subtitleText : key === 'cycle' ? c.robotText : v.resource}
+                </span>
+                <ChevronDown aria-hidden />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <div id="world-trial" className="world-trial" ref={panel} hidden={!kind}>
+        {kind === 'resource' && draft && (
+          <>
+            <fieldset className="world-resources">
+              <legend>{v.pick}</legend>
+              <div>
+                {contributions.map((k) => (
+                  <label key={k}>
+                    <input
+                      type="radio"
+                      name="contribution"
+                      value={k}
+                      checked={supply === k}
+                      onChange={() => choose(k)}
+                    />
+                    {v[k][0]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <section className="world-plan" aria-live="polite" aria-atomic="true">
+              <h3>{draft.title}</h3>
+              <dl>
+                {(['offer', 'need', 'trial'] as const).map((k) => (
+                  <div key={k}>
+                    <dt>{labels[lang][k]}</dt>
+                    <dd>{draft[k]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </>
+        )}
         {kind === 'captions' && (
           <>
             <label>
@@ -115,20 +173,27 @@ export function GlobalTrials({ lang, onUse }: { lang: Locale; onUse: (draft: Dra
           </>
         )}
         <div className="world-filters">
-          <button type="button" disabled={!draft} onClick={() => draft && onUse(draft)}>
-            <ArrowUp size={16} aria-hidden />
-            {t.start}
-          </button>
           <button
             type="button"
-            onClick={() => (kind === 'captions' ? setLine(undefined) : change(initialCycle))}
+            disabled={!draft}
+            onClick={() => draft && onUse(draft, kind === 'resource' ? 'broker' : 'buyer')}
           >
-            <RotateCcw size={15} aria-hidden />
-            {t.reset}
+            {featured ? <ArrowDown size={16} aria-hidden /> : <ArrowUp size={16} aria-hidden />}
+            {t.start}
           </button>
+          {kind !== 'resource' && (
+            <button
+              type="button"
+              onClick={() => (kind === 'captions' ? setLine(undefined) : change(initialCycle))}
+            >
+              <RotateCcw size={15} aria-hidden />
+              {t.reset}
+            </button>
+          )}
         </div>
+        {kind && <ExampleLink lang={lang} kind={kind} />}
       </div>
-      <p>{shareCopy[lang].language}</p>
+      {!featured && <p>{shareCopy[lang].language}</p>}
     </section>
   )
 }

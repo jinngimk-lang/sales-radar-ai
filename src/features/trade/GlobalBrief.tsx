@@ -4,6 +4,7 @@ import { fields, labels, makeBrief, type Draft } from './brief'
 import { copy, type Locale } from './globalCopy'
 import type { Role } from './planner'
 import { GlobalTrials } from './GlobalTrials'
+import type { Example } from './trialLinks'
 import { trials } from './trialExamples'
 import { read, write } from './client'
 import { shareCopy } from './worldText'
@@ -20,11 +21,15 @@ export function GlobalBrief({
   lang,
   feed,
   search,
+  featured,
+  suggest,
   done,
 }: {
   lang: Locale
   feed: string
   search: string
+  featured?: Example
+  suggest?: boolean
   done: (id?: string) => void
 }) {
   const details = useRef<HTMLDetailsElement>(null)
@@ -41,8 +46,8 @@ export function GlobalBrief({
   const termsArea = useRef<HTMLDivElement>(null)
   const t = labels[lang]
   const w = shareCopy[lang]
-  const dirty =
-    as !== 'buyer' || Object.values(input).some(Boolean) || Object.values(terms).some(Boolean)
+  const content = Object.values(input).some(Boolean) || Object.values(terms).some(Boolean)
+  const dirty = as !== 'buyer' || content
   function save() {
     const old = readDraft()
     if (old && old.savedAt !== savedId && !confirm(w.replace)) return
@@ -89,10 +94,10 @@ export function GlobalBrief({
   const brief = makeBrief(input, as, lang, feed)
   const offer = brief && composeProject(brief, terms, lang)
   const keys = Object.keys(fields) as (keyof Draft)[]
-  function startTrial(draft: Draft) {
-    if (dirty && !window.confirm(trials[lang].replace)) return
+  function startTrial(draft: Draft, asRole: Role = 'buyer') {
+    if (content && !window.confirm(trials[lang].replace)) return
     update(draft)
-    role('buyer')
+    role(asRole)
     setTerms(blankTerms)
     show(false)
     setSavedId(undefined)
@@ -109,6 +114,7 @@ export function GlobalBrief({
   }
   return (
     <>
+      {featured && <GlobalTrials lang={lang} featured={featured} onUse={startTrial} />}
       {saved && (
         <div className="world-filters world-local">
           <button type="button" onClick={restore}>
@@ -117,6 +123,22 @@ export function GlobalBrief({
           <button type="button" onClick={forget}>
             {w.forget}
           </button>
+        </div>
+      )}
+      {suggest && !content && (
+        <div className="world-filters world-starters" role="group" aria-label={t.role}>
+          {(['buyer', 'seller', 'broker'] as const).map((key) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => {
+                role(key)
+                focusDraft()
+              }}
+            >
+              {t[key]} ↗
+            </button>
+          ))}
         </div>
       )}
       {search && (
@@ -238,7 +260,7 @@ export function GlobalBrief({
             document.body,
           )}
       </details>
-      <GlobalTrials lang={lang} onUse={startTrial} />
+      {!featured && <GlobalTrials lang={lang} onUse={startTrial} />}
     </>
   )
 }

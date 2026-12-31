@@ -1,0 +1,35 @@
+.world-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  border-top: 1px solid #697c8233;
+  margin-top: 16px;
+  padding-top: 8px;
+}
+.world-share button,
+.tako-world .world-share button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 42px;
+  color: #234f67;
+  text-align: start;
+}
+.world-share button:hover {
+  text-decoration: underline;
+}
+.world-share small {
+  font-size: 13px;
+  color: #526168;
+}
+.world-share input {
+  width: 100%;
+  background: white;
+  border: 1px solid #aeb7bd;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 16px;
+}

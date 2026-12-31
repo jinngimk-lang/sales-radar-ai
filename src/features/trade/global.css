@@ -140,6 +140,11 @@
   gap: 14px;
   margin-top: 14px;
 }
+@media (min-width: 810px) {
+  .world-trial-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .world-list a,
 .world-trial-options button {
   display: flex;
@@ -188,6 +193,9 @@
 }
 .tako-world .world-trial-options button + button {
   background: #e0f0ed;
+}
+.tako-world .world-trial-options button:nth-child(3) {
+  background: #f1eefe;
 }
 .world-trial-options button svg:first-child {
   margin-bottom: 14px;
@@ -356,5 +364,123 @@
   }
   .world-trial {
     padding: 14px;
+  }
+}
+
+.world-trial .world-resources {
+  min-width: 0;
+}
+.world-resources legend {
+  font-weight: 600;
+  font-size: 15px;
+}
+.world-resources > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.tako-world .world-trial .world-resources label {
+  display: flex;
+  cursor: pointer;
+  background: white;
+  border: 1px solid #d5d7e0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  min-height: 44px;
+}
+.world-trial .world-resources label:has(:checked) {
+  border-color: #664797;
+  color: #513a83;
+}
+.world-trial .world-resources input {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  accent-color: #523788;
+}
+.world-plan {
+  background: #ffffffc7;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.world-plan h3 {
+  font-weight: 650;
+  font-size: 19px;
+}
+.world-plan dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+}
+.world-plan dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.world-plan dt {
+  color: #534575;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tako-world .world-trial .world-filters button {
+  text-align: start;
+}
+.world-trial .world-filters button svg {
+  flex-shrink: 0;
+}
+@media (max-width: 809px) {
+  .world-trial-options button:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 530px) {
+  .world-plan dl > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .world-plan {
+    padding: 12px;
+  }
+}
+
+.tako-world .world-starters {
+  margin-top: 16px;
+}
+.tako-world .world-starters button {
+  background: #f6f4fe;
+  color: #513e84;
+  padding: 8px 12px;
+  text-align: start;
+}
+.tako-world .world-starters button:nth-child(2) {
+  background: #e9f6f2;
+  color: #175344;
+}
+.tako-world .world-starters button:last-child {
+  background: #fff2e8;
+  color: #913915;
+}
+.tako-world .world-starters button:hover {
+  border-color: currentColor;
+}
+
+.tako-world[lang='zh'] .world-resources > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tako-world[lang='zh'] .world-trial .world-resources label {
+  padding: 6px 3px;
+  gap: 4px;
+  justify-content: center;
+}
+@media (max-width: 360px) {
+  .tako-world[lang='zh'] .world-trial .world-resources label {
+    flex-direction: column;
+    font-size: 13px;
+    gap: 5px;
   }
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Captions, Timer, RotateCcw } from 'lucide-react'
 
+import { ExampleLink } from './ExampleLink'
 import { captionSummary, cycleResult } from './journey'
 import { captionRepeat, trials } from './trialExamples'
 
@@ -183,6 +184,7 @@ export function DemoLab({
             ? '仅带入行数和复核数量，不含字幕原文。'
             : '把参数和试算结果带到可编辑的验收目标。'}
         </small>
+        <ExampleLink lang="zh" kind={kind} />
       </div>
     </div>
   )

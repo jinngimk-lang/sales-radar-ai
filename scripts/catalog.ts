@@ -1,3 +1,4 @@
+import { buildTrialPages } from './trialPages'
 import { writeFileSync } from 'node:fs'
 import { editorials, cardSlug } from '../src/features/trade/editorials'
 writeFileSync(
@@ -16,3 +17,5 @@ writeFileSync(
     })),
   }),
 )
+
+buildTrialPages()

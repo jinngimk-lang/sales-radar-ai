@@ -30,6 +30,10 @@ const GlobalDiscovery = lazy(() =>
   import('@/features/trade/GlobalDiscovery').then(m => ({ default: m.GlobalDiscovery })),
 )
 
+const TrialPage = lazy(() =>
+  import('@/features/trade/TrialPage').then(m => ({ default: m.TrialPage })),
+)
+
 export default function App() {
   const { search, hash } = useLocation()
   const options = new URLSearchParams(search)
@@ -41,6 +45,7 @@ export default function App() {
       <Route path="/" element={<Navigate to="/app/home" replace />} />
 
       <Route path="/app/home" element={global ? <Navigate to={'/app/global' + search} replace /> : <Suspense fallback={<PageFallback />}><TradeHome /></Suspense>} />
+      <Route path="/try/:language/:file" element={<Suspense fallback={<PageFallback />}><TrialPage /></Suspense>} />
       <Route path="/app/global" element={<Suspense fallback={<PageFallback />}><GlobalDiscovery /></Suspense>} />
       <Route path="/app">
         <Route index element={<Navigate to="/app/home" replace />} />

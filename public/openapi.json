@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TAKO public discovery and publishing",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "servers": [
     {
@@ -10,6 +10,58 @@
     }
   ],
   "paths": {
+    "/trials.json": {
+      "get": {
+        "operationId": "browseExamples",
+        "description": "Read small trial templates across six languages. These are illustrative examples only. Filter locally by lang and kind. For actual listings, use browse.",
+        "responses": {
+          "200": {
+            "description": "An example catalogue with links to localised interactive exercises.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["type", "live", "items"],
+                  "properties": {
+                    "type": { "const": "illustrative_trials" },
+                    "live": { "const": false },
+                    "notice": { "type": "string" },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["lang", "kind", "title", "url", "briefs"],
+                        "properties": {
+                          "lang": { "enum": ["zh", "en", "es", "fr", "pt", "ja"] },
+                          "kind": { "enum": ["captions", "cycle", "resource"] },
+                          "title": { "type": "string" },
+                          "url": { "type": "string", "format": "uri" },
+                          "description": { "type": "string" },
+                          "briefs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": ["title", "offer", "need", "trial"],
+                              "properties": {
+                                "title": { "type": "string" },
+                                "offer": { "type": "string" },
+                                "need": { "type": "string" },
+                                "trial": { "type": "string" },
+                                "contribution": { "enum": ["site", "experience", "channel"] }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trade/feed": {
       "get": {
         "operationId": "browse",

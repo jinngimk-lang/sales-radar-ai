@@ -330,6 +330,7 @@ export function GlobalDiscovery() {
       <GlobalBrief
         lang={lang}
         feed={personal ? new URL('/api/trade/feed', location.origin).href : absolute}
+        suggest={!personal && !query.size && !!feed && feed.items.length === 0}
         search={personal ? '' : q}
         done={(id) => {
           success(id || '')
