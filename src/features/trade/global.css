@@ -134,14 +134,14 @@
   margin-top: 12px;
 }
 .world-list,
-.world-demo > div {
+.world-trial-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   margin-top: 14px;
 }
 .world-list a,
-.world-demo a {
+.world-trial-options button {
   display: flex;
   position: relative;
   flex-direction: column;
@@ -152,7 +152,8 @@
   padding: 22px 42px 22px 22px;
 }
 .world-list a:hover,
-.world-demo a:hover {
+.tako-world .world-trial-options button:hover,
+.tako-world .world-trial-options button[aria-expanded='true'] {
   border-color: currentColor;
 }
 .world-list small {
@@ -178,20 +179,22 @@
 .tako-world .world-demo {
   margin: 36px 0 24px;
 }
-.world-demo a {
+.tako-world .world-trial-options button {
+  text-align: start;
+  font-weight: 400;
   background: #f8eee1;
   gap: 5px;
   border: 1px solid transparent;
 }
-.world-demo a + a {
+.tako-world .world-trial-options button + button {
   background: #e0f0ed;
 }
-.world-demo a svg:first-child {
+.world-trial-options button svg:first-child {
   margin-bottom: 14px;
   width: 32px;
   height: 32px;
 }
-.world-demo a svg:last-child,
+.world-trial-options button svg:last-child,
 .world-list a svg {
   position: absolute;
   top: 22px;
@@ -208,7 +211,7 @@
 }
 @media (max-width: 680px) {
   .world-list,
-  .world-demo > div {
+  .world-trial-options {
     grid-template-columns: 1fr;
   }
   .tako-world .world-intro {
@@ -236,6 +239,7 @@
 
 .tako-world .world-brief {
   margin-top: 20px;
+  scroll-margin-top: 16px;
   background: #f1f6f9;
   border-radius: 14px;
   padding: 18px 20px;
@@ -287,5 +291,70 @@
 @media (max-width: 660px) {
   .world-brief .world-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.world-trial-options button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.world-trial {
+  margin-top: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  scroll-margin-block: 18px;
+}
+.world-timings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tako-world .world-trial label {
+  display: grid;
+  align-content: end;
+  font-weight: 600;
+  font-size: 14px;
+}
+.world-trial input {
+  font-size: 16px;
+  font-weight: 400;
+  min-width: 0;
+  width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px;
+  border: 1px solid #b8bcbd;
+}
+.world-estimate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.world-estimate strong {
+  font-size: 24px;
+  color: #175f54;
+  max-width: 100%;
+}
+.tako-world .world-estimate button {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.world-trial .world-filters button {
+  padding-block: 7px;
+}
+.tako-world .world-trial .world-filters button:first-child {
+  background: #184960;
+  color: white;
+}
+@media (max-width: 570px) {
+  .world-timings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .world-trial {
+    padding: 14px;
   }
 }

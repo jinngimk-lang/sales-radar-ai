@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Bot, Captions, Globe2, Search, Timer, Video } from 'lucide-react'
+import { ArrowUpRight, Bot, Globe2, Search, Video } from 'lucide-react'
 import { copy, locale } from './globalCopy'
 import type { Listing } from './publishing'
 import { GlobalBrief } from './GlobalBrief'
@@ -201,7 +201,12 @@ export function GlobalDiscovery() {
           ) : (
             <div className="world-list">
               {feed.items.map((item) => (
-                <a key={item.id} href={'/app/home?card=' + encodeURIComponent(item.id)}>
+                <a
+                  key={item.id}
+                  target="_blank"
+                  rel="noopener"
+                  href={'/app/home?card=' + encodeURIComponent(item.id)}
+                >
                   <small>
                     {t[item.role]}
                     {item.project && ' / ' + t[item.project.kind]}
@@ -246,27 +251,11 @@ export function GlobalDiscovery() {
           refresh((a) => a + 1)
         }}
       />
-      <section className="world-demo">
-        <h2>{t.examples}</h2>
-        <div>
-          <a href="/app/home?card=captions">
-            <Captions />
-            <strong>{t.subtitle}</strong>
-            <span>{t.subtitleText}</span>
-            <ArrowUpRight />
-          </a>
-          <a href="/app/home?card=cycle">
-            <Timer />
-            <strong>{t.robot}</strong>
-            <span>{t.robotText}</span>
-            <ArrowUpRight />
-          </a>
-        </div>
-        <p>{t.note}</p>
-      </section>
       <footer>
         <a href="/app/home?lang=zh">{t.full}</a>
-        <a href="/tako-agent.json">{t.guide} ↗</a>
+        <a href="/tako-agent.json" target="_blank" rel="noopener">
+          {t.guide} ↗
+        </a>
       </footer>
     </main>
   )

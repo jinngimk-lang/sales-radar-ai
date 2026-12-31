@@ -13,6 +13,8 @@ export const labels = {
     seller: 'I have skills or a product',
     broker: 'I have a channel or a test site',
     copy: 'Copy brief for my agent',
+    copied: 'Brief copied',
+    missing: 'Complete all four fields to continue.',
     next: 'Continue in Chinese editor',
     notice: 'Draft only. Leave out private details. Review roles and shares before publishing.',
     prompt:
@@ -29,6 +31,8 @@ export const labels = {
     seller: 'Ofrezco un producto o mis habilidades',
     broker: 'Tengo un canal o un lugar de prueba',
     copy: 'Copiar para mi agente',
+    copied: 'Propuesta copiada',
+    missing: 'Completa los cuatro campos para continuar.',
     next: 'Seguir en el editor en chino',
     notice:
       'Borrador privado. Omite datos sensibles. Revisa las funciones y el reparto antes de publicar.',
@@ -46,6 +50,8 @@ export const labels = {
     seller: 'Tenho habilidades ou um produto',
     broker: 'Tenho um canal ou local de teste',
     copy: 'Copiar para meu agente',
+    copied: 'Proposta copiada',
+    missing: 'Preencha os quatro campos para continuar.',
     next: 'Continuar no editor em chinês',
     notice:
       'Apenas rascunho. Evite dados privados. Confira as funções e a divisão antes de publicar.',
@@ -63,6 +69,8 @@ export const labels = {
     seller: 'Je propose un produit ou un savoir-faire',
     broker: 'Je dispose d’un réseau ou d’un site pilote',
     copy: 'Copier pour mon agent',
+    copied: 'Projet copié',
+    missing: 'Remplissez les quatre champs pour continuer.',
     next: 'Continuer dans l’éditeur chinois',
     notice:
       'Brouillon uniquement. Évitez les données privées. Vérifiez les rôles et les parts avant publication.',
@@ -80,6 +88,8 @@ export const labels = {
     seller: '技術や製品がある',
     broker: '販路や試せる場所がある',
     copy: 'エージェント用にコピー',
+    copied: '下書きをコピーしました',
+    missing: '4つの項目を入力してください。',
     next: '中国語の編集画面へ',
     notice: '下書きです。個人情報は省き、公開前に役割と配分を確認してください。',
     prompt:
@@ -96,6 +106,8 @@ export const labels = {
     seller: '我有技术或产品',
     broker: '我有渠道或试用场地',
     copy: '复制给我的智能体',
+    copied: '草稿已复制',
+    missing: '请先填完四项内容。',
     next: '进入中文编辑器',
     notice: '这里只起草，不会自动发布。请省略隐私信息，发布前核对分工和分成。',
     prompt: '只查公开帖子。比较潜在搭档，附上原帖链接和待确认的条件。不要发布、联系他人或付款。',

@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { Ledger, type Entry } from './Interaction'
 import { gallery, problem } from './publishing'
 import { X, UsersRound, Lightbulb } from 'lucide-react'
+import { applicationStatus, crewProgress } from './crewProgress'
+import './crew.css'
 type Seat = {
   job: string
   share: number
@@ -109,7 +111,7 @@ const jobs = [
   '测试验收',
 ]
 export const sum = (seats: Seat[]) => seats.reduce((a, b) => a + b.share, 0)
-function Shares({ p }: { p: Project }) {
+function Shares({ p, agreed }: { p: Project; agreed?: number[] }) {
   return (
     <div className="share-map">
       <div className="split-bar" aria-hidden>
@@ -120,7 +122,10 @@ function Shares({ p }: { p: Project }) {
       {p.seats.map((s, i) => (
         <div key={i}>
           <b>{!i ? s.job.replace(/^队长\s*·\s*/, '') || '发起人' : s.job}</b>
-          <small>{!i ? '队长' : s.taken ? '已组队' : '招募中'}</small>
+          <small>
+            {!i ? '队长' : s.taken ? '已组队' : p.declined ? '已结束' : '招募中'}
+            {agreed && (agreed.includes(i) ? ' · 已确认' : ' · 待确认')}
+          </small>
           <strong>{s.share}%</strong>
           {(s.mode || s.task) && (
             <small className="job-task">
@@ -221,14 +226,31 @@ export function TeamMap({
     </>
   )
 }
+export function Milestone({ value: p, set }: { value: Project; set: (v: Project) => void }) {
+  return (
+    <label>
+      交付与验收
+      <textarea
+        required
+        maxLength={300}
+        rows={3}
+        value={p.milestone}
+        onChange={(e) => set({ ...p, milestone: e.target.value })}
+        placeholder="谁在什么时间交付什么，怎样算完成？"
+      />
+    </label>
+  )
+}
 export function SplitEditor({
   value: p,
   set,
   revise = false,
+  separateMilestone = false,
 }: {
   value: Project
   set: (v: Project) => void
   revise?: boolean
+  separateMilestone?: boolean
 }) {
   const change = (i: number, x: Partial<Seat>) =>
     set({ ...p, seats: p.seats.map((s, j) => (i === j ? { ...s, ...x } : s)) })
@@ -303,16 +325,7 @@ export function SplitEditor({
           placeholder="例：按每笔实际回款扣除退款后的金额分配，每月核对一次"
         />
       </label>
-      <label>
-        交付与验收
-        <textarea
-          required
-          maxLength={300}
-          value={p.milestone}
-          onChange={(e) => set({ ...p, milestone: e.target.value })}
-          placeholder="谁在什么时间交付什么，怎样算完成？"
-        />
-      </label>
+      {!separateMilestone && <Milestone value={p} set={set} />}
     </div>
   )
 }
@@ -333,16 +346,24 @@ export function ProjectCover({ project, product }: { project: Project; product: 
     </div>
   )
 }
-export function Terms({ p }: { p: Project }) {
+export function Terms({ p, agreed }: { p: Project; agreed?: number[] }) {
   return (
     <div className="project-box">
       <div className="tr-between">
         <b>
           {p.kind === 'team' ? '项目组队' : '许愿项目'} · 第 {p.version} 版
         </b>
-        <small>{p.locked ? '全员已确认' : '分成可商议'}</small>
+        <small>
+          {p.declined
+            ? '邀请已结束'
+            : p.locked
+              ? '全员已确认'
+              : agreed
+                ? `已确认 ${agreed.length} / ${p.seats.length}`
+                : '分成可商议'}
+        </small>
       </div>
-      <Shares p={p} />
+      <Shares p={p} agreed={agreed} />
       <b>怎么分</b>
       <p>{p.basis}</p>
       <b>怎么验收</b>
@@ -371,7 +392,13 @@ type State = {
   applications: Candidate[]
   agreed: number[]
   log: { slot: number; name: string; text: string; version: number }[]
-  versions: { version: number; basis: string; milestone: string; shares: number[] }[]
+  versions: {
+    version: number
+    basis: string
+    milestone: string
+    shares: number[]
+    agreed?: number[]
+  }[]
 }
 export function Crew({ id, project }: { id: string; project: Project }) {
   const [state, set] = useState<State>()
@@ -381,12 +408,19 @@ export function Crew({ id, project }: { id: string; project: Project }) {
   const p = state?.project || project
   async function run(command: string, input: Record<string, unknown> = {}) {
     if (busy) return false
+    if (
+      editing &&
+      command !== 'revise' &&
+      command !== 'say' &&
+      !confirm('这会放弃尚未保存的分成与交付修改，继续吗？')
+    )
+      return false
     wait(true)
     warn('')
     try {
       const data = await gallery<State>('project', { id, command, version: p.version, ...input })
       set(data)
-      edit(undefined)
+      if (command !== 'say') edit(undefined)
       return true
     } catch (e) {
       warn(problem(e))
@@ -400,31 +434,41 @@ export function Crew({ id, project }: { id: string; project: Project }) {
   }, [id])
   const mine = state?.applications[0]
   const open = p.seats.map((s, i) => ({ ...s, i })).filter((s) => s.i && !s.taken)
+  const progress = state && crewProgress(state)
+  const applications = state?.applications
+    .slice()
+    .sort((a, b) => Number(p.seats[a.slot].taken) - Number(p.seats[b.slot].taken))
   return (
     <div className="crew">
-      <Terms p={p} />
-      <div className="tr-between">
-        <b>
-          {p.declined
-            ? '邀请已结束'
-            : state?.captain
-              ? '队长管理'
-              : state?.joined
-                ? '我的团队'
-                : mine
-                  ? '已提交报名'
-                  : p.locked || !open.length
-                    ? '暂无空位'
-                    : '加入项目'}
-        </b>
-        <button className="text-link" disabled={busy} onClick={() => run('read')}>
+      <div className="crew-progress">
+        <div role="status" aria-atomic="true">
+          <b>
+            {editing
+              ? '正在调整分成与交付'
+              : progress?.title || (err ? '进度暂不可用' : '正在读取进度…')}
+          </b>
+          {progress && <p>{editing ? '保存后将生成新版，所有成员都需确认。' : progress.detail}</p>}
+        </div>
+        <button type="button" className="text-link" disabled={busy} onClick={() => run('read')}>
           刷新进度
         </button>
       </div>
-      {p.declined && <p role="status">邀请已婉拒。发起人可在「我的发布」中撤下提案。</p>}
+      {err && <p role="alert">{err}</p>}
+      <Terms p={p} agreed={state?.joined && !open.length && !p.locked ? state.agreed : undefined} />
+      {progress?.confirm && !editing && (
+        <button
+          className="tr-btn blue"
+          disabled={busy}
+          onClick={() => {
+            if (confirm(`全员确认后将锁定分成与验收条件，无法再修改。确认第 ${p.version} 版？`))
+              void run('agree')
+          }}
+        >
+          确认第 {p.version} 版
+        </button>
+      )}
       {state?.direct && !p.declined && !state.captain && !mine && open.length > 0 && !p.locked && (
         <div className="team-brief">
-          <p>这是原作者专属邀请。加入后可讨论改价，分成仍需双方另行确认。</p>
           <button disabled={busy} className="tr-btn blue" onClick={() => void run('acceptInvite')}>
             接受邀请并加入讨论
           </button>
@@ -499,45 +543,48 @@ export function Crew({ id, project }: { id: string; project: Project }) {
           </form>
         </details>
       )}
-      {state?.applications.map((a) => (
-        <details key={a.id}>
-          <summary>
-            {a.name} · {workerLabels[a.worker || 'human']} · {p.seats[a.slot].job} ·{' '}
-            {a.accepted ? '已加入' : '待审核'}
-          </summary>
-          <p className="post-copy">{a.resume}</p>
-          <p>{a.proposal}</p>
-          {state.captain && !a.accepted && !p.locked && (
-            <div className="tr-row">
+      {state &&
+        applications?.map((a) => (
+          <details key={a.id}>
+            <summary>
+              {a.name} · {workerLabels[a.worker || 'human']} · {p.seats[a.slot].job} ·{' '}
+              {applicationStatus(a, p.seats)}
+            </summary>
+            <p className="post-copy">{a.resume}</p>
+            <p>{a.proposal}</p>
+            {state.captain && !a.accepted && !p.locked && (
+              <div className="tr-row">
+                {!p.seats[a.slot].taken && (
+                  <button
+                    className="tr-btn"
+                    disabled={busy}
+                    onClick={() => run('admit', { application: a.id })}
+                  >
+                    同意加入
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  className="text-link"
+                  onClick={() => run('decline', { application: a.id })}
+                >
+                  婉拒
+                </button>
+              </div>
+            )}
+            {!state.captain && !p.locked && (
               <button
-                className="tr-btn"
-                disabled={busy || p.seats[a.slot].taken}
-                onClick={() => run('admit', { application: a.id })}
-              >
-                同意加入
-              </button>
-              <button
-                disabled={busy}
                 className="text-link"
-                onClick={() => run('decline', { application: a.id })}
+                disabled={busy}
+                onClick={() => {
+                  if (confirm('退出将清除报名信息，确认退出？')) void run('withdraw')
+                }}
               >
-                婉拒
+                {a.accepted ? '退出团队' : '撤回申请'}
               </button>
-            </div>
-          )}
-          {!state.captain && !p.locked && (
-            <button
-              className="text-link"
-              disabled={busy}
-              onClick={() => {
-                if (confirm('退出将清除报名信息，确认退出？')) void run('withdraw')
-              }}
-            >
-              {a.accepted ? '退出团队' : '撤回申请'}
-            </button>
-          )}
-        </details>
-      ))}
+            )}
+          </details>
+        ))}
       {state?.joined && !p.declined && (
         <>
           {!p.locked &&
@@ -567,25 +614,6 @@ export function Crew({ id, project }: { id: string; project: Project }) {
                 调整分成与交付
               </button>
             ))}
-          <p>
-            已确认 {state.agreed.length} / {p.seats.length} ·{' '}
-            {state.agreed.map((n) => p.seats[n].job).join('、')}
-          </p>
-          {!p.locked &&
-            !open.length &&
-            !editing &&
-            !state.agreed.includes(state.captain ? 0 : (mine?.slot ?? -1)) && (
-              <button
-                className="tr-btn blue"
-                disabled={busy}
-                onClick={() => {
-                  if (confirm('全员确认后将锁定当前分成与验收条件，不能再修改。确认本版？'))
-                    void run('agree')
-                }}
-              >
-                确认第 {p.version} 版
-              </button>
-            )}
           {!!state.versions.length && (
             <details>
               <summary>历史方案</summary>
@@ -641,7 +669,6 @@ export function Crew({ id, project }: { id: string; project: Project }) {
           </form>
         </>
       )}
-      {err && <p role="alert">{err}</p>}
     </div>
   )
 }

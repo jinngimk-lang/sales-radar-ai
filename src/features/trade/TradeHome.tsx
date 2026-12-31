@@ -45,6 +45,7 @@ import { accountsFor, isTimely as upcoming } from './connections'
 import './trade.css'
 import './tako.css'
 import './studio.css'
+import './journey.css'
 
 type Saved = { a: Account; p: Plan }
 const examples = ['工业机器人', '字幕校对软件', '协作机械臂']
@@ -635,33 +636,35 @@ export function TradeHome() {
           <div className="board-head wrap">
             <div className="headline">
               <h1>全球供需广场</h1>
-              <p>发现软件与具身智能作品，组队销售</p>
+              <p>带着想法、技术或资源，找到合作伙伴</p>
             </div>
-            <div className="hero-copy">
-              <div className="roles">
-                {(
-                  [
-                    ['seller', Store],
-                    ['buyer', ShoppingBag],
-                    ['broker', UsersRound],
-                  ] as const
-                ).map(([role, Icon]) => (
-                  <button
-                    key={role}
-                    aria-pressed={p.role === role}
-                    onClick={() => {
-                      if (p.role === role) return
-                      if (siteOnly || (sample && !draft.trim())) {
-                        clear()
-                        setPlan(plan(examples[0], role))
-                      } else void search(draft.trim() || p.product, role)
-                    }}
-                  >
-                    <Icon size={16} />
-                    {roles[role]}
-                  </button>
-                ))}
-              </div>
+            <div className={'hero-copy' + (siteOnly ? ' site-finder' : '')}>
+              {!siteOnly && (
+                <div className="roles">
+                  {(
+                    [
+                      ['seller', Store],
+                      ['buyer', ShoppingBag],
+                      ['broker', UsersRound],
+                    ] as const
+                  ).map(([role, Icon]) => (
+                    <button
+                      key={role}
+                      aria-pressed={p.role === role}
+                      onClick={() => {
+                        if (p.role === role) return
+                        if (sample && !draft.trim()) {
+                          clear()
+                          setPlan(plan(examples[0], role))
+                        } else void search(draft.trim() || p.product, role)
+                      }}
+                    >
+                      <Icon size={16} />
+                      {roles[role]}
+                    </button>
+                  ))}
+                </div>
+              )}
               <form
                 className="finder"
                 onSubmit={(e) => {
@@ -751,6 +754,13 @@ export function TradeHome() {
                     {s}
                   </button>
                 ))}
+                <a
+                  className="world-link"
+                  href="/app/global?lang=en"
+                  aria-label="多语言发现 Global discovery"
+                >
+                  Global / EN ↗
+                </a>
                 {model && !siteOnly && (
                   <label
                     className="model-choice"
@@ -786,6 +796,10 @@ export function TradeHome() {
           <>
             <Gallery
               siteQuery={siteQuery}
+              request={siteOnly && page === 'discover' ? draft.trim() : ''}
+              hasCompanies={!!saved.length}
+              discover={() => go('discover', true)}
+              notify={notify}
               clearQuery={() => {
                 setDraft('')
                 findHere({ value: '' })
@@ -810,7 +824,7 @@ export function TradeHome() {
               }}
               search={(s, r) => void search(s, r, { phrase: plan(s, r).term })}
             />
-            {(page === 'saved' || !sample) && (
+            {(page === 'saved' ? !!saved.length : !sample) && (
               <>
                 <div className="tr-between result-title">
                   <div className="tr-row">
@@ -1141,12 +1155,7 @@ export function TradeHome() {
                 {!matches.length && !picks.length && (
                   <div className="blank">
                     <Box />
-                    {page === 'saved' && !list.length ? (
-                      <>
-                        <h3>收藏值得跟进的企业</h3>
-                        <p>在企业卡片上点击书签，保存产品、身份和证据。</p>
-                      </>
-                    ) : list.length ? (
+                    {list.length ? (
                       <>
                         <h3>没有符合筛选条件的企业</h3>
                         <button className="tr-btn" onClick={clear}>

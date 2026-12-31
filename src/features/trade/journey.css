@@ -1,0 +1,165 @@
+.trade .sky .board-head .site-finder {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 870px;
+}
+.trade .board-head .site-finder > :is(.examples, .finder) {
+  grid-column: 1;
+  grid-row: auto;
+}
+.trade .start-paths {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 4px 0 6px;
+}
+.trade .start-paths button {
+  --accent: #6540ba;
+  --tint: #f4f1fd;
+  display: flex;
+  align-items: center;
+  padding: 14px 18px;
+  gap: 14px;
+  border-radius: 16px;
+  background: var(--tint);
+  color: var(--accent);
+  text-align: left;
+}
+.trade .start-paths button:nth-child(2) {
+  --accent: #05625a;
+  --tint: #e8f6f1;
+}
+.trade .start-paths button:nth-child(3) {
+  --accent: #9a3e17;
+  --tint: #fff2e9;
+}
+.trade .start-paths button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.trade .start-paths span {
+  display: flex;
+  gap: 4px 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.trade .start-paths strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.trade .start-paths small {
+  font-size: 13px;
+}
+.trade .query-next {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+.trade .story-info .project-extra > summary[hidden] {
+  display: none;
+}
+.trade .story-info .project-extra:has(> summary[hidden]) {
+  display: contents;
+}
+.trade .story-info .project-extra[open] > summary:not([hidden]) {
+  margin-bottom: 14px;
+}
+.trade .demo-work .use-trial {
+  display: flex;
+  width: 100%;
+  margin: 12px 0 4px;
+}
+.trade .demo-work small {
+  display: block;
+  color: #545760;
+}
+@media (min-width: 1120px) {
+  .trade .tr-main:has(.community-find) {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .trade .tr-main > :not(.channel-bar, .community-find) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .trade .tr-main > .community-find {
+    margin: 0 0 0 8px;
+    justify-content: end;
+  }
+  .trade .community-find button {
+    max-width: 155px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .trade .start-paths button {
+    padding: 12px;
+    gap: 8px;
+  }
+  .trade .start-paths span {
+    flex-direction: column;
+  }
+  .trade .start-paths svg:last-child {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .trade .start-paths {
+    gap: 6px;
+  }
+  .trade .start-paths button {
+    flex-direction: column;
+    border-radius: 12px;
+    padding: 12px 2px;
+  }
+  .trade .start-paths span {
+    align-items: center;
+  }
+  .trade .start-paths strong {
+    font-size: 14px;
+  }
+  .trade .start-paths small {
+    font-size: clamp(11px, 3vw, 12px);
+    white-space: normal;
+    text-align: center;
+  }
+  .trade .community-find {
+    gap: 5px;
+    margin-bottom: 12px;
+  }
+  .trade .community-find button,
+  .trade .community-find select,
+  .trade .board-head .examples .world-link {
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+}
+
+.trade .board-head .examples .world-link {
+  color: #9a3e17;
+  font-size: 13px;
+  font-weight: 650;
+  margin-inline-start: auto;
+  padding-inline: 4px 12px;
+  white-space: nowrap;
+}
+@media (min-width: 1120px) and (max-width: 1250px) {
+  .trade .tr-main .channels button {
+    padding-inline: 11px;
+  }
+}
+
+@media (max-width: 780px) {
+  .trade .composer .cover-preview.auto-cover {
+    display: none;
+  }
+  .trade .composer .cover-preview.auto-cover + .story-info h2 {
+    padding-right: 44px;
+  }
+}

@@ -4,6 +4,7 @@ import { starter } from './Projects'
 import './trade.css'
 import './tako.css'
 import './studio.css'
+import './journey.css'
 
 export default function BriefEditor({
   brief,

@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Captions, Timer, RotateCcw } from 'lucide-react'
 
+import { captionSummary, cycleResult } from './journey'
+import { captionRepeat, trials } from './trialExamples'
+
 export type DemoKind = 'captions' | 'cycle'
 const sample = '今晚八点，我们我们准时开播。。\nThis is  a short demo.\n请  点击屏幕右上角。'
 export function DemoPoster({ kind }: { kind: DemoKind }) {
@@ -36,25 +39,30 @@ export function DemoPoster({ kind }: { kind: DemoKind }) {
     </div>
   )
 }
-export function DemoLab({ kind }: { kind: DemoKind }) {
+export function DemoLab({
+  kind,
+  onRecruit,
+}: {
+  kind: DemoKind
+  onRecruit: (summary: string) => void
+}) {
   const [source, edit] = useState(sample)
   const [before, change] = useState('12')
   const [after, revise] = useState('9')
   const [quantity, setQ] = useState('1200')
-  const nums = [Number(before), Number(after), Number(quantity)]
-  const valid = nums.every((n) => n > 0 && n <= 1000000 && isFinite(n)) && Number.isInteger(nums[2])
-  const saved = (nums[2] * (nums[0] - nums[1])) / 60
+  const result = cycleResult(before, after, quantity)
   const cues = source
     .split('\n')
     .map((line, i) => {
       const hints = []
-      if (/([一-龥]{2,4})\1|\b([A-Za-z]+) +\2\b/i.test(line)) hints.push('疑似重复词')
+      if (captionRepeat(line)) hints.push('疑似重复词')
       if (/([。！？，、；])\1+/.test(line)) hints.push('连续标点')
       if (/ {2,}/.test(line)) hints.push('多余空格')
       if (line.length > 28) hints.push('建议分行')
       return { i, line, hints }
     })
     .filter((x) => x.hints.length)
+  const summary = kind === 'captions' ? captionSummary(source, cues.length) : result?.summary
   return (
     <div className={'demo-lab ' + kind}>
       <div className="demo-work">
@@ -135,17 +143,17 @@ export function DemoLab({ kind }: { kind: DemoKind }) {
               />
             </label>
             <div role="status">
-              {valid ? (
+              {result ? (
                 <>
-                  <b>
-                    {saved >= 0 ? '节省' : '增加'} {Number(Math.abs(saved).toFixed(2))} 分钟
-                  </b>
+                  <b>{result.label}</b>
                   <p>
-                    理论小时产量从 {Math.floor(3600 / nums[0])} 到 {Math.floor(3600 / nums[1])} 件。
+                    理论小时产量从 {Math.floor(3600 / result.before)} 到{' '}
+                    {Math.floor(3600 / result.after)} 件。
                   </p>
+                  <p>{trials.zh.caveat}</p>
                 </>
               ) : (
-                '请输入正数，件数须为整数，每项不超过 100 万。'
+                trials.zh.invalid
               )}
             </div>
             <button
@@ -162,6 +170,19 @@ export function DemoLab({ kind }: { kind: DemoKind }) {
             </button>
           </>
         )}
+        <button
+          type="button"
+          className="tr-btn blue use-trial"
+          disabled={!summary}
+          onClick={() => summary && onRecruit(summary)}
+        >
+          {kind === 'captions' ? '用校对摘要找搭档' : '用试算结果找搭档'}
+        </button>
+        <small>
+          {kind === 'captions'
+            ? '仅带入行数和复核数量，不含字幕原文。'
+            : '把参数和试算结果带到可编辑的验收目标。'}
+        </small>
       </div>
     </div>
   )

@@ -6,6 +6,13 @@ from scripts.test_views import photo
 
 
 class Fresh(unittest.TestCase):
+    def test_requested_product_takes_priority_over_customer_context(self):
+        for query in ('有仓储客户，找机械臂', 'warehouse, looking for robot arm'):
+            words = gallery.intent_terms(query)
+            self.assertIn('%机械臂%', words)
+            self.assertNotIn('%仓库%', words)
+        self.assertIn('%仓库%', gallery.intent_terms('仓储'))
+
     def row(self, category, title):
         return {
             "title": title,

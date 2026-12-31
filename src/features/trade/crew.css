@@ -1,0 +1,52 @@
+.trade .crew {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trade .crew .crew-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line, #e9e9eb);
+}
+.trade .crew .crew-progress [role='status'] {
+  flex: 1 1 170px;
+  font-size: 15px;
+}
+.trade .crew .crew-progress p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #515660;
+}
+.trade .crew .crew-progress button {
+  min-height: 36px;
+  white-space: nowrap;
+  padding: 4px;
+}
+.trade .crew .project-box {
+  margin-top: 0;
+}
+.trade .crew .project-box .tr-between {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.trade .crew .share-map small {
+  color: #50545c;
+}
+.trade .crew .share-map strong {
+  white-space: nowrap;
+}
+.trade .crew > details {
+  padding: 7px 0;
+}
+.trade .crew > details > summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.trade .crew > details > summary:focus-visible,
+.trade .crew button:focus-visible {
+  outline: 2px solid #913410;
+  outline-offset: 2px;
+}

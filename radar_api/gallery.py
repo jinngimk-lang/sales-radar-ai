@@ -55,6 +55,9 @@ def discovery_filters(data):
 
 def intent_terms(query):
     text = re.sub(r"(?<=[一-龥])\s+(?=[一-龥])", "", query.lower())
+    target = re.split(r"(?:^|[，,。；;\s])(?:想找|寻找|找|求购|需要|looking for |seeking )", text)[-1].strip()
+    if target and any(term in target for group in ALIASES for term in group):
+        text = target
     topics = re.findall(
         r"字幕校对|机械臂|机械手|灵巧手|具身智能|机器人|抓取|上料|备货|配音|字幕|仓储|仓库|排班|质检|巡检|传感器|外骨骼|智能硬件|[a-z0-9]{4,}",
         text,
@@ -263,7 +266,12 @@ def gallery(db, b, client):
             FROM radar_posts p JOIN radar_posts origin ON p.body->>'sourceId'=origin.id::text
             WHERE origin.owner=%s AND origin.visible AND p.visible AND p.owner<>origin.owner
             AND p.body->>'inviteOwner'='true' AND p.body->'project'->>'locked'='false'
-            AND NOT (p.body->'project' ? 'declined') AND (NOT (p.body ? '_recipient') OR p.body->'project'->'seats'->1->>'taken'='false')
+            AND NOT (p.body->'project' ? 'declined')
+            AND p.body->'project'->'seats' @> '[{"taken":false}]'::jsonb
+            AND NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(p.body->'_crew'->'applications') candidate
+                WHERE candidate->>'owner'=origin.owner
+            )
             ORDER BY p.created DESC LIMIT 40""",
             (owner,),
         ).fetchall()
@@ -271,6 +279,7 @@ def gallery(db, b, client):
             """SELECT p.id,p.body->>'title',count(*)
             FROM radar_posts p CROSS JOIN LATERAL jsonb_array_elements(p.body->'_crew'->'applications') a
             WHERE p.owner=%s AND p.visible AND a->>'accepted'='false'
+            AND p.body->'project'->'seats'->((a->>'slot')::int)->>'taken'='false'
             GROUP BY p.id ORDER BY p.created DESC LIMIT 40""",
             (owner,),
         ).fetchall()
@@ -409,13 +418,18 @@ def ask(db, b, client, owner, automated=False):
         "sent": timestamp(),
         "automated": automated,
     }
-    check(
-        db.execute(
-            "INSERT INTO radar_inquiries(id,post_id,sender,client,body) VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id",
-            (str(uuid4()), uid, owner, client, Jsonb(intro)),
-        ).fetchone(),
-        "该卡片已发起过洽谈，请查看洽谈室",
-    )
+    created = db.execute(
+        "INSERT INTO radar_inquiries(id,post_id,sender,client,body) VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id",
+        (str(uuid4()), uid, owner, client, Jsonb(intro)),
+    ).fetchone()
+    if not created:
+        previous = db.execute(
+            "SELECT dismissed,room FROM radar_inquiries WHERE post_id=%s AND sender=%s",
+            (uid, owner),
+        ).fetchone()
+        check(previous and not previous[0], "该卡片的询问已结束，不能重复发送")
+        check(previous[1] is not None, "询问已发出，正在等待发布者接受")
+        raise Invalid("已开启洽谈，请在洽谈室继续沟通")
     return {"ok": True, "channel": "tako"}
 
 

@@ -1,8 +1,13 @@
 import { DemoLab, DemoPoster } from './DemoLab'
-import { TeamMap } from './Projects'
+import { TeamMap, Milestone } from './Projects'
+import { editorialMatches, projectStart, shortText } from './journey'
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type FormEvent } from 'react'
 import {
   Bookmark,
+  Lightbulb,
+  Boxes,
+  Handshake,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
@@ -59,7 +64,8 @@ const industries = [
   '机器人与硬件',
   '其他',
 ]
-const labels = { seller: '卖家供应', buyer: '买家求购', broker: '中间商撮合' }
+const projectLabels = { seller: '产品与技术方', buyer: '需求方', broker: '资源与渠道方' }
+const labels = { seller: '卖家供应', buyer: '买家求购', broker: '渠道伙伴' }
 function cardLink(item: Story, stage: number) {
   const url = new URL('/app/home', location.origin)
   url.searchParams.set('card', cardSlug(item))
@@ -85,7 +91,7 @@ function story(post: Listing): Story {
     note: post.note,
     tag: post.project
       ? post.project.kind === 'team'
-        ? '组队帮卖'
+        ? '组队合作'
         : '许愿项目'
       : labels[post.role],
     cover: post.hasScene
@@ -161,7 +167,10 @@ function Sheet({
       ref={d}
       aria-label={title}
       className={'story-sheet ' + kind}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === d.current) close()
       }}
@@ -338,7 +347,17 @@ function Scenes({
     </div>
   )
 }
+const paths = [
+  ['buyer', Lightbulb, '我有想法', '找人验证需求'],
+  ['seller', Boxes, '我有产品', '找销售与交付'],
+  ['broker', Handshake, '我有资源', '找技术搭档'],
+] as const
+
 type Props = {
+  notify: (message: string) => void
+  request: string
+  discover: () => void
+  hasCompanies: boolean
   siteQuery: { value: string }
   clearQuery: () => void
   mode: 'home' | 'search' | 'saved'
@@ -406,9 +425,13 @@ export function Gallery(props: Props) {
     let live = true
     if (mode === 'saved' && !bookmarks.length) {
       setPosts([])
+      hasMore(false)
+      wait(false)
+      warn('')
       return
     }
     wait(true)
+    hasMore(false)
     if (page === 0) setPosts([])
     warn('')
     gallery<{ items: Listing[]; more: boolean }>('list', {
@@ -442,7 +465,19 @@ export function Gallery(props: Props) {
     return () => {
       live = false
     }
-  }, [refresh, page, query, mine, mode, industry, projects, participating, category, authorRole, videoOnly])
+  }, [
+    refresh,
+    page,
+    query,
+    mine,
+    mode,
+    industry,
+    projects,
+    participating,
+    category,
+    authorRole,
+    videoOnly,
+  ])
   const pick = (x: Story) => {
     notify('')
     ask(false)
@@ -489,7 +524,13 @@ export function Gallery(props: Props) {
       ? bookmarks.filter((k) => k !== x.id)
       : [x.id, ...bookmarks].slice(0, 200)
     mark(ids)
-    write('stories', ids)
+    props.notify(
+      write('stories', ids)
+        ? isSaved(x)
+          ? '已取消收藏'
+          : '已保存到「我的收藏」'
+        : '本机存储不可用，刷新后收藏将丢失',
+    )
   }
   const community = posts.filter(
     (x) =>
@@ -505,12 +546,7 @@ export function Gallery(props: Props) {
             ...editorials.filter(
               (x) =>
                 (!industry || x.category === industry || inferTopic(x.product) === industry) &&
-                (!term ||
-                  [x.title, x.product, x.author, x.category]
-                    .join('')
-                    .toLowerCase()
-                    .includes(term.toLowerCase()) ||
-                  (/工业机器人|协作机械臂/.test(term) && /机器人|机械臂/.test(x.product))),
+                editorialMatches(x, term),
             ),
           ]
         : community
@@ -566,12 +602,29 @@ export function Gallery(props: Props) {
     kind: Kind
     source?: Listing
     sketch?: Sketch
-    fromDemo?: boolean
+    role?: Role
+    need?: string
+    trial?: string
   }>()
-  const studio = (i: number, kind: Kind = 'trade') => {
+  const start = (as?: Role) => {
+    setPreset({ ...projectStart(props.request || term, as), stage: -1 })
+    props.publish()
+  }
+  const studio = (i: number, kind: Kind = 'trade', trial?: string) => {
+    const request = item ? '' : props.request || term
+    const seed = projectStart(request)
     setPreset({
-      product: item?.product || '',
-      fromDemo: !!item?.demo && kind === 'team',
+      product: item?.product || seed.product,
+      need: item?.demo && trial && term ? term : seed.need,
+      role:
+        kind === 'wish'
+          ? 'buyer'
+          : item?.demo
+            ? term
+              ? projectStart(term).role
+              : role
+            : undefined,
+      trial,
       stage: i,
       kind,
       source: kind === 'team' ? item?.post : undefined,
@@ -590,6 +643,20 @@ export function Gallery(props: Props) {
   )
   return (
     <>
+      {mode === 'home' && category === '推荐' && !term && (
+        <div className="start-paths" role="group" aria-label="发起合作">
+          {paths.map(([as, Icon, label, hint]) => (
+            <button key={as} onClick={() => start(as)}>
+              <Icon size={22} aria-hidden />
+              <span>
+                <strong>{label}</strong>
+                <small>{hint}</small>
+              </span>
+              <ArrowUpRight size={16} aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
       {mode === 'home' && (
         <div className="channel-bar">
           <div className="channels" role="group" aria-label="内容来源">
@@ -634,19 +701,26 @@ export function Gallery(props: Props) {
       )}
       {mode === 'home' && (
         <div className="community-find">
-          <a className="world-link" href="/app/global?lang=en" aria-label="多语言发现 Global discovery">
-            Global / EN ↗
-          </a>
-          <select aria-label="发布者身份" value={authorRole} onChange={e => {
-            chooseRole(e.target.value)
-            next(0)
-          }}>
-            <option value="">全部身份</option>
+          <select
+            aria-label="发布者身份"
+            value={authorRole}
+            onChange={(e) => {
+              chooseRole(e.target.value)
+              next(0)
+            }}
+          >
+            <option value="">全部发布者</option>
             <option value="buyer">买家</option>
             <option value="seller">卖家</option>
             <option value="broker">渠道伙伴</option>
           </select>
-          <button aria-pressed={videoOnly} onClick={() => {chooseVideo(!videoOnly); next(0)}}>
+          <button
+            aria-pressed={videoOnly}
+            onClick={() => {
+              chooseVideo(!videoOnly)
+              next(0)
+            }}
+          >
             仅看视频
           </button>
           {['软件与服务', '机器人与硬件'].map((t, i) => (
@@ -703,7 +777,7 @@ export function Gallery(props: Props) {
         </div>
       )}
       {mode !== 'home' && !!pool.length && (
-        <h3 className="substories">{mode === 'search' ? '相关发布' : '收藏的图文'}</h3>
+        <h3 className="substories">{mode === 'search' ? '相关发布' : '收藏的作品与项目'}</h3>
       )}
       {linkError && mode === 'home' && (
         <p role="status" className="feed-info">
@@ -713,13 +787,39 @@ export function Gallery(props: Props) {
           </button>
         </p>
       )}
-      {error && mode !== 'saved' && (
+      {error && (
         <p className="feed-info">
           {error}{' '}
           <button className="text-link" onClick={() => reload((n) => n + 1)}>
             重试
           </button>
         </p>
+      )}
+      {mode === 'saved' && !props.hasCompanies && !pool.length && !busy && !error && (
+        <div className="blank">
+          <Bookmark />
+          <h3>还没有收藏</h3>
+          <p>点击卡片上的书签，保存作品、项目和企业线索。</p>
+          <button className="tr-btn" onClick={props.discover}>
+            去广场看看
+          </button>
+        </div>
+      )}
+      {mode === 'home' && term && !projects && !mine && !busy && !error && (
+        <div className="query-next">
+          <span role="status">
+            {community.length
+              ? '已找到相关社区发布'
+              : pool.length
+                ? '暂无匹配的社区发布，以下是相关示例和参考资料。'
+                : '没有合适的结果？可以把搜索内容变成合作草稿。'}
+          </span>
+          <button className="tr-btn" onClick={() => start()}>
+            {projectStart(props.request || term).kind === 'wish'
+              ? '用这句话写需求'
+              : '用这句话发起组队'}
+          </button>
+        </div>
       )}
       {projects && (!pool.length || showExamples) && !busy && !error && (
         <div className="project-empty">
@@ -806,7 +906,7 @@ export function Gallery(props: Props) {
                   <img loading={index < 10 ? 'eager' : 'lazy'} alt={x.title} src={x.cover} />
                 )}
                 <span className="post-tag">
-                  {x.post?.privateInvite ? '定向邀请' : term && !x.post ? '编辑示例' : x.tag}
+                  {x.post?.privateInvite ? '定向邀请' : x.pair ? '企业参考' : x.tag}
                   {x.post?.hasVideo ? ' · 视频' : ''}
                   {x.post?.automated ? ' · Agent' : ''}
                 </span>
@@ -856,7 +956,7 @@ export function Gallery(props: Props) {
               : industry
                 ? '该行业暂无发布'
                 : mine
-                  ? '你还没有发布图文'
+                  ? '你还没有发布内容'
                   : '社区暂无发布'}
           </h3>
           {(industry || limited) && (
@@ -872,9 +972,11 @@ export function Gallery(props: Props) {
               清除筛选
             </button>
           )}
-          <button className="tr-btn blue" onClick={() => studio(-1)}>
-            发布供需
-          </button>
+          {(!term || mine) && (
+            <button className="tr-btn blue" onClick={() => start('buyer')}>
+              写下需求
+            </button>
+          )}
         </div>
       )}
       {more && !busy && (
@@ -894,7 +996,11 @@ export function Gallery(props: Props) {
           }}
         >
           {item.demo ? (
-            <DemoLab key={item.id} kind={item.demo} />
+            <DemoLab
+              key={item.id}
+              kind={item.demo}
+              onRecruit={(summary) => studio(-1, 'team', summary)}
+            />
           ) : (
             <Viewer key={stage} item={item} stage={stage} />
           )}
@@ -1109,7 +1215,7 @@ export function Gallery(props: Props) {
                 {!item.demo && <p>询价前先核对{p.check}。</p>}
                 <p className="fine">
                   {item.demo
-                    ? '平台互动示例，填写的内容不会自动带入发布。'
+                    ? '平台示例。可在试用区选用摘要，预览后再决定是否发布。'
                     : '行业探索建议，配图为示意。没有对应在售商品。'}
                 </p>
               </>
@@ -1143,17 +1249,23 @@ export function Gallery(props: Props) {
       )}
       {props.publishing && (
         <Composer
-          role={preset?.fromDemo ? 'broker' : role}
+          role={role}
+          initialRole={preset?.role}
+          initialTrial={preset?.trial}
+          initialNeed={preset?.need || (!preset && projectStart(props.request).need) || ''}
           initial={preset?.stage ?? -1}
           source={preset?.source}
           sketch={preset?.sketch}
           initialKind={preset?.kind ?? (projects ? 'team' : 'trade')}
-          initialProduct={preset?.product || props.product}
+          initialProduct={preset?.product ?? (shortText(props.request, 70) || props.product)}
           close={() => {
             setPreset(undefined)
             props.close()
           }}
-          done={() => {
+          done={(privateInvite) => {
+            props.notify(
+              privateInvite ? '已向原作者发送定向邀请' : '发布成功，可在「我的发布」查看',
+            )
             setPreset(undefined)
             justPosted.current = mode !== 'home'
             props.published()
@@ -1177,6 +1289,9 @@ export function Composer({
   initialKind,
   initial,
   initialProduct,
+  initialRole,
+  initialNeed,
+  initialTrial,
   role,
   close,
   done,
@@ -1186,14 +1301,18 @@ export function Composer({
   initialKind: Kind
   initial: number
   initialProduct: string
+  initialRole?: Role
+  initialNeed?: string
+  initialTrial?: string
   role: Role
   close: () => void
-  done: () => void
+  done: (privateInvite: boolean) => void
 }) {
   const [kind, setKind] = useState<Kind>(initialKind)
   const [project, setProject] = useState(() => {
     if (sketch) return sketch.project
     const p = starter(initialKind === 'wish' ? 'wish' : 'team')
+    if (initialTrial) p.milestone = initialTrial
     if (source && !source.mine)
       p.seats = [
         { job: '队长 · 渠道方', share: 40 },
@@ -1283,7 +1402,7 @@ export function Composer({
   }, [review])
   const defaultRole = (k: Kind) =>
     k === 'wish' ? 'buyer' : k === 'team' && source && !source.mine ? 'broker' : role
-  const [chosenRole, setRole] = useState<Role | undefined>(sketch?.role)
+  const [chosenRole, setRole] = useState<Role | undefined>(sketch?.role ?? initialRole)
   const as: Role =
     chosenRole ||
     (isProject && !source ? inferRole(product + ' ' + resource) : undefined) ||
@@ -1304,10 +1423,10 @@ export function Composer({
   const teamSignature = JSON.stringify(team.seats)
   const categoryGuess = inferTopic(product) || source?.topic || ''
   useEffect(() => {
-    if (isProject && !customTeam && product.trim()) {
+    if (isProject && !customTeam && (product.trim() || initialRole)) {
       setProject((previous) => ({ ...previous, seats: team.seats }))
     }
-  }, [isProject, customTeam, teamSignature, product])
+  }, [isProject, customTeam, teamSignature, product, initialRole])
   useEffect(() => {
     setSuggested([])
   }, [product, kind, as, revision])
@@ -1346,7 +1465,7 @@ export function Composer({
       changing.current = false
     }
   }
-  const [description, describe] = useState(sketch?.description || '')
+  const [description, describe] = useState(sketch?.description || initialNeed || '')
   const [headline, caption] = useState('')
   const [predictions, predict] = useState<string[]>([])
   const [scanning, scan] = useState(false)
@@ -1388,7 +1507,7 @@ export function Composer({
   }, [product, as, manual, coverData])
   const base =
     stage < 0
-      ? { title: product.trim().slice(0, 60), description: '' }
+      ? { title: shortText(product.trim(), 60), description: '' }
       : draftFor(product, as, stage)
   const fresh = {
     ...base,
@@ -1397,15 +1516,14 @@ export function Composer({
   if (isProject && product.trim()) {
     fresh.title =
       (kind === 'wish' ? '想做一个' : '一起把') +
-      product.trim().slice(0, 42) +
+      shortText(product.trim(), 42) +
       (kind === 'wish' ? '，谁愿意一起试试？' : '带给第一批客户')
     if (team.lead === '渠道方') {
-      fresh.title = product.trim().slice(0, 44) + ' · 寻找交付伙伴'
-      fresh.note =
-        '我负责对接需求与安排试点，希望和能交付「' +
-        product.trim() +
-        '」的伙伴先核对场景、成本和验收条件。'
+      fresh.title = shortText(product.trim(), 44) + ' · 寻找交付伙伴'
+      fresh.note = '我负责对接需求与安排试点，想找技术伙伴一起核对应用场景、成本和验收条件。'
     }
+    if (/[，。？！,?!]|^(想|求|有|找|我|需要)/.test(product.trim()))
+      fresh.title = shortText(product.trim(), 64)
     fresh.description =
       kind === 'wish'
         ? '欢迎带着思路、可投入的时间和第一版交付计划来聊。'
@@ -1573,20 +1691,25 @@ export function Composer({
         photos: logo && coverData ? { ...photos, logo } : photos,
         consent: true,
       })
-      done()
+      done(!!review.privateInvite)
     } catch (e) {
       alert(problem(e))
     } finally {
       wait(false)
     }
   }
+  const edited = useRef(false)
   function cancel() {
     if (busy) return
     if ((making || polishing) && !confirm('正在生成，关闭后可能仍会扣除额度。确认放弃草稿？'))
       return
     if (making || polishing) return close()
     if (review) return preview(undefined)
-    if ((!coverData && !title) || confirm('关闭后本次草稿将丢失，继续关闭？')) close()
+    if (
+      (!edited.current && !coverData && !customTeam && !clip && !logo && !undo) ||
+      confirm('关闭后本次草稿将丢失，继续关闭？')
+    )
+      close()
   }
   return (
     <Sheet title="发布供需" close={cancel} kind="composer">
@@ -1604,7 +1727,9 @@ export function Composer({
       ) : (
         <div
           ref={previewArea}
-          className={'cover-preview' + (dragging ? ' over' : '')}
+          className={
+            'cover-preview' + (isProject && !shown ? ' auto-cover' : '') + (dragging ? ' over' : '')
+          }
           onDragOver={(e) => {
             e.preventDefault()
             drag(true)
@@ -1666,7 +1791,7 @@ export function Composer({
             </button>
             <strong>{title || '你的标题将显示在这里'}</strong>
             <small>
-              {labels[as]} ·{' '}
+              {isProject ? projectLabels[as] : labels[as]} ·{' '}
               {liveCover && illustrate && !frame
                 ? '创意场景'
                 : shown && illustrate && variant >= 0
@@ -1726,7 +1851,7 @@ export function Composer({
             {review.hasScene && <p>封面为 创意场景。核对产品外观与用途，原图将一并展示。</p>}
             {review.hasViews && <p className="fine">{viewNote}</p>}
             <p>
-              {labels[as]} · {review.product} · {review.byline}
+              {isProject ? projectLabels[as] : labels[as]} · {review.product} · {review.byline}
             </p>
             <PublicLinks post={review} />
             <p>
@@ -1749,14 +1874,24 @@ export function Composer({
             </div>
           </>
         )}
-        <form hidden={!!review} onSubmit={submit}>
+        <form
+          hidden={!!review}
+          onSubmit={submit}
+          onChange={() => {
+            edited.current = true
+          }}
+        >
           {(making || polishing) && (
             <div className="waitline" role="status">
               {making ? '正在出图' : '正在创作'} ·{' '}
               {slow ? '可切换标签页，完成后自动显示，请勿刷新' : '可继续编辑'}
             </div>
           )}
-          {sketch && <p className="fine">{sketch.cue ? '示例草稿' : '合作草稿'} · 请按实际情况改写资源、分工和验收条件。</p>}
+          {sketch && (
+            <p className="fine">
+              {sketch.cue ? '示例草稿' : '合作草稿'} · 请按实际情况改写资源、分工和验收条件。
+            </p>
+          )}
           <div className="kind-picks">
             {(['trade', 'team', 'wish'] as const).map((k, i) => (
               <button
@@ -1766,6 +1901,8 @@ export function Composer({
                 onClick={() => {
                   if (direct && k === 'trade' && !confirm('切换为公开发布？请移除私密内容。'))
                     return
+                  if (k === kind) return
+                  edited.current = true
                   setKind(k)
                   if (k !== 'trade')
                     setProject((v) =>
@@ -1773,16 +1910,16 @@ export function Composer({
                         ? starter(k)
                         : { ...v, kind: k },
                     )
-                  setRole(undefined)
+                  setRole(k === 'wish' ? 'buyer' : undefined)
                 }}
               >
-                {['供需图文', '组队帮卖', '许个愿'][i]}
+                {['供需图文', '组队合作', '许个愿'][i]}
               </button>
             ))}
           </div>
           {isProject && (
             <p className="fine">
-              {kind === 'team' ? '召集搭档销售或交付。' : '没有成品也能发起需求。'}
+              {kind === 'team' ? '招募销售、技术或交付伙伴。' : '没有成品也能发起需求。'}
               可不传图，填写项目名后自动生成文字封面。
             </p>
           )}
@@ -1792,12 +1929,14 @@ export function Composer({
                 type="button"
                 key={r}
                 onClick={() => {
+                  edited.current = true
                   setRole(r)
                   if (!manual && coverData) choose(-1)
                 }}
+                aria-pressed={r === as}
                 className={'tr-btn ' + (r === as ? 'blue' : '')}
               >
-                {labels[r]}
+                {isProject ? projectLabels[r] : labels[r]}
               </button>
             ))}
           </div>
@@ -1815,268 +1954,287 @@ export function Composer({
               placeholder={isProject ? '例如 帮咖啡馆预测明天的备货量' : '例如 咖啡生豆'}
             />
           </label>
-          <div
-            hidden={direct && !images.length}
-            className="upload-block"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={handleDrop}
-          >
-            <div className="tr-between">
-              <h4>商品或作品图片</h4>
-              <small>{images.length} / 5</small>
-            </div>
-            <div className="photos-free">
-              {images.map((src, i) => (
-                <div className="tile" key={i}>
-                  <button
-                    className="thumb"
-                    type="button"
-                    aria-label={'查看原图 ' + (i + 1)}
-                    aria-pressed={frame === i}
-                    onClick={() => {
-                      setFrame(i)
-                      showScene(false)
-                      revealPreview()
-                    }}
-                  >
-                    <img src={src} alt={'原图 ' + (i + 1)} />
-                  </button>
-                  <button
-                    type="button"
-                    className="tile-remove"
-                    disabled={busy || making}
-                    aria-label={'移除原图 ' + (i + 1)}
-                    onClick={() => arrange(images.filter((_, j) => i !== j))}
-                  >
-                    <X size={14} />
-                  </button>
-                  {i === 0 ? (
-                    <small>首图</small>
-                  ) : (
+          {isProject && (
+            <>
+              <label>
+                我能提供的资源
+                <textarea
+                  maxLength={400}
+                  rows={3}
+                  placeholder="例如，有门店试点渠道，想找能交付原型的技术搭档。请勿公开客户姓名和名单。"
+                  value={resource}
+                  onChange={(e) => describeResource(e.target.value)}
+                />
+              </label>
+              {initialTrial && <small>已带入试用摘要，请按实际情况修改验收目标。</small>}
+              <Milestone value={project} set={setProject} />
+            </>
+          )}
+          <details className="project-extra" open={!isProject}>
+            <summary hidden={!isProject}>图片、视频和文案风格（可选）</summary>
+            <div
+              hidden={direct && !images.length}
+              className="upload-block"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleDrop}
+            >
+              <div className="tr-between">
+                <h4>商品或作品图片</h4>
+                <small>{images.length} / 5</small>
+              </div>
+              <div className="photos-free">
+                {images.map((src, i) => (
+                  <div className="tile" key={i}>
+                    <button
+                      className="thumb"
+                      type="button"
+                      aria-label={'查看原图 ' + (i + 1)}
+                      aria-pressed={frame === i}
+                      onClick={() => {
+                        setFrame(i)
+                        showScene(false)
+                        revealPreview()
+                      }}
+                    >
+                      <img src={src} alt={'原图 ' + (i + 1)} />
+                    </button>
                     <button
                       type="button"
-                      className="text-link"
+                      className="tile-remove"
                       disabled={busy || making}
-                      onClick={() => arrange([src, ...images.filter((_, j) => j !== i)])}
+                      aria-label={'移除原图 ' + (i + 1)}
+                      onClick={() => arrange(images.filter((_, j) => i !== j))}
                     >
-                      设为首图
+                      <X size={14} />
                     </button>
-                  )}
-                </div>
-              ))}
-              {images.length < 5 && (
-                <button
-                  type="button"
-                  className="add-photos"
-                  disabled={busy || making}
-                  onClick={() => picker.current?.click()}
-                >
-                  <Plus size={19} />
-                  {busy ? '处理中…' : images.length ? '添加' : '选择图片或拖到这里'}
-                </button>
-              )}
-            </div>
-            <p className="fine">
-              任意角度，首图用于识别和封面。支持 JPG、PNG、WebP，每张最多 12 MB。
-            </p>
-            {error && !review && <p role="alert">{error}</p>}
-          </div>
-          {(!direct || clip) && (
-            <details>
-              <summary>演示视频 · MP4，最多 2 MB</summary>
-              <p className="fine">
-                短片请配一张封面图。仅上传有权使用的内容。建议添加字幕，视频不会发给模型。
-              </p>
-              <input
-                aria-label="上传演示视频"
-                type="file"
-                accept="video/mp4"
-                disabled={busy || making}
-                onChange={async (e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  if (!file) return
-                  if (file.type !== 'video/mp4' || file.size > 2000000) {
-                    alert('仅支持 2 MB 内 MP4 短片')
-                    return
-                  }
-                  const reader = new FileReader()
-                  wait(true)
-                  reader.onload = () => {
-                    setClip(String(reader.result))
-                    bump((n) => n + 1)
-                    alert('')
-                  }
-                  reader.onerror = () => alert('未读到视频，请重新选择')
-                  reader.onloadend = () => wait(false)
-                  reader.readAsDataURL(file)
-                }}
-              />
-              {clip && !review && (
-                <>
-                  <Movie src={clip} />
+                    {i === 0 ? (
+                      <small>首图</small>
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-link"
+                        disabled={busy || making}
+                        onClick={() => arrange([src, ...images.filter((_, j) => j !== i)])}
+                      >
+                        设为首图
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {images.length < 5 && (
                   <button
                     type="button"
-                    className="tr-btn"
-                    onClick={() => {
-                      setClip('')
-                      bump((n) => n + 1)
-                    }}
+                    className="add-photos"
+                    disabled={busy || making}
+                    onClick={() => picker.current?.click()}
                   >
-                    移除视频
-                  </button>
-                </>
-              )}
-            </details>
-          )}
-          {(!isProject || !!coverData) && (
-            <div className="angle-block">
-              <div className="tr-between">
-                <b>AI 三视图</b>
-                {!coverData ? (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoViews}
-                    aria-label="选图后生成三视图"
-                    className="auto-opt"
-                    onClick={() => setAutoViews(!autoViews)}
-                  >
-                    选图后生成
-                    <i />
-                  </button>
-                ) : !views.length ? (
-                  <button
-                    className="tr-btn soft"
-                    type="button"
-                    disabled={making || busy}
-                    onClick={() => generate(coverData)}
-                  >
-                    {making && !rendering ? '正在生成…' : '生成三视图'}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={include}
-                    aria-label="附上三视图"
-                    className="auto-opt"
-                    onClick={() => includeViews(!include)}
-                  >
-                    随卡片发布
-                    <i />
+                    <Plus size={19} />
+                    {busy ? '处理中…' : images.length ? '添加' : '选择图片或拖到这里'}
                   </button>
                 )}
               </div>
-              {!views.length ? (
+              <p className="fine">
+                任意角度，首图用于识别和封面。支持 JPG、PNG、WebP，每张最多 12 MB。
+              </p>
+              {error && !review && <p role="alert">{error}</p>}
+            </div>
+            {(!direct || clip) && (
+              <details>
+                <summary>演示视频 · MP4，最多 2 MB</summary>
                 <p className="fine">
-                  {making
-                    ? '正在用首图制作正面、侧面和背面，可继续编辑文案。'
-                    : '可选。仅将首图交给 SkillRouter，使用 1 张生图额度。自动搭配趣味场景，不影响原图。'}
+                  短片请配一张封面图。仅上传有权使用的内容。建议添加字幕，视频不会发给模型。
                 </p>
-              ) : (
-                <>
-                  <div className="view-strip">
-                    {views.map((src, i) => (
-                      <button
-                        type="button"
-                        key={i}
-                        aria-pressed={frame === i + images.length}
-                        onClick={() => {
-                          setFrame(i + images.length)
-                          showScene(true)
-                          revealPreview()
-                        }}
-                      >
-                        <img src={src} alt={faceTitles[i]} />
-                        {faceTitles[i]}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="fine">{viewNote} 点击切换视角和场景。</p>
-                </>
-              )}
-              {imageError && <p role="alert">{imageError}</p>}
-            </div>
-          )}
-          <StylePicker {...{ channel, tone, setChannel, setTone }} />
-          {!coverData && !isProject && (
-            <div className="angle-block">
-              <div className="tr-between">
-                <b>AI 标题、随笔与说明</b>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={autoPolish}
-                  aria-label="自动润色标题与说明"
-                  className="auto-opt"
-                  onClick={() => setAutoPolish(!autoPolish)}
-                >
-                  选图后润色
-                  <i />
-                </button>
-              </div>
-              <p className="fine">开启后用 1 次文字额度，结合品名、草稿和最新话题创作。</p>
-            </div>
-          )}
-          {(!isProject || coverData) && (
-            <div className="logo-field">
-              <label>
-                品牌 Logo（可选）
-                <span className="logo-pick">
-                  {logo ? <img alt="已选 Logo" src={logo} /> : <Plus size={16} />}
-                  {logo ? '换一张' : '上传 Logo'}
-                </span>
                 <input
-                  className="logo-upload"
+                  aria-label="上传演示视频"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  disabled={busy}
+                  accept="video/mp4"
+                  disabled={busy || making}
                   onChange={async (e) => {
-                    const f = e.target.files?.[0]
-                    if (!f) return
+                    const file = e.target.files?.[0]
                     e.target.value = ''
-                    wait(true)
-                    try {
-                      setLogo(await resize(f, true))
-                      bump((n) => n + 1)
-                    } catch (e) {
-                      alert(problem(e))
-                    } finally {
-                      wait(false)
+                    if (!file) return
+                    if (file.type !== 'video/mp4' || file.size > 2000000) {
+                      alert('仅支持 2 MB 内 MP4 短片')
+                      return
                     }
+                    const reader = new FileReader()
+                    wait(true)
+                    reader.onload = () => {
+                      setClip(String(reader.result))
+                      bump((n) => n + 1)
+                      alert('')
+                    }
+                    reader.onerror = () => alert('未读到视频，请重新选择')
+                    reader.onloadend = () => wait(false)
+                    reader.readAsDataURL(file)
                   }}
                 />
-              </label>
-              {logo && (
-                <button type="button" className="text-link" onClick={() => setLogo('')}>
-                  移除 Logo
-                </button>
-              )}
-            </div>
-          )}
-          {scanning && (
-            <p className="fine" role="status">
-              正在本机识别图片，可直接填写品名…
-            </p>
-          )}
-          {visualError && <p className="fine">本机识别暂不可用，请手动填写品名。</p>}
-          {!!predictions.length && (
-            <div className="tr-row vision-options">
-              <small>识别候选</small>
-              {predictions.map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  aria-pressed={s === product}
-                  className={'tr-btn ' + (s === product ? 'blue' : '')}
-                  onClick={() => setProduct(s)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
+                {clip && !review && (
+                  <>
+                    <Movie src={clip} />
+                    <button
+                      type="button"
+                      className="tr-btn"
+                      onClick={() => {
+                        setClip('')
+                        bump((n) => n + 1)
+                      }}
+                    >
+                      移除视频
+                    </button>
+                  </>
+                )}
+              </details>
+            )}
+            {(!isProject || !!coverData) && (
+              <div className="angle-block">
+                <div className="tr-between">
+                  <b>AI 三视图</b>
+                  {!coverData ? (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoViews}
+                      aria-label="选图后生成三视图"
+                      className="auto-opt"
+                      onClick={() => setAutoViews(!autoViews)}
+                    >
+                      选图后生成
+                      <i />
+                    </button>
+                  ) : !views.length ? (
+                    <button
+                      className="tr-btn soft"
+                      type="button"
+                      disabled={making || busy}
+                      onClick={() => generate(coverData)}
+                    >
+                      {making && !rendering ? '正在生成…' : '生成三视图'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={include}
+                      aria-label="附上三视图"
+                      className="auto-opt"
+                      onClick={() => includeViews(!include)}
+                    >
+                      随卡片发布
+                      <i />
+                    </button>
+                  )}
+                </div>
+                {!views.length ? (
+                  <p className="fine">
+                    {making
+                      ? '正在用首图制作正面、侧面和背面，可继续编辑文案。'
+                      : '可选。仅将首图交给 SkillRouter，使用 1 张生图额度。自动搭配趣味场景，不影响原图。'}
+                  </p>
+                ) : (
+                  <>
+                    <div className="view-strip">
+                      {views.map((src, i) => (
+                        <button
+                          type="button"
+                          key={i}
+                          aria-pressed={frame === i + images.length}
+                          onClick={() => {
+                            setFrame(i + images.length)
+                            showScene(true)
+                            revealPreview()
+                          }}
+                        >
+                          <img src={src} alt={faceTitles[i]} />
+                          {faceTitles[i]}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="fine">{viewNote} 点击切换视角和场景。</p>
+                  </>
+                )}
+                {imageError && <p role="alert">{imageError}</p>}
+              </div>
+            )}
+            <StylePicker {...{ channel, tone, setChannel, setTone }} />
+            {!coverData && !isProject && (
+              <div className="angle-block">
+                <div className="tr-between">
+                  <b>AI 标题、随笔与说明</b>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoPolish}
+                    aria-label="自动润色标题与说明"
+                    className="auto-opt"
+                    onClick={() => setAutoPolish(!autoPolish)}
+                  >
+                    选图后润色
+                    <i />
+                  </button>
+                </div>
+                <p className="fine">开启后用 1 次文字额度，结合品名、草稿和最新话题创作。</p>
+              </div>
+            )}
+            {(!isProject || coverData) && (
+              <div className="logo-field">
+                <label>
+                  品牌 Logo（可选）
+                  <span className="logo-pick">
+                    {logo ? <img alt="已选 Logo" src={logo} /> : <Plus size={16} />}
+                    {logo ? '换一张' : '上传 Logo'}
+                  </span>
+                  <input
+                    className="logo-upload"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={busy}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      if (!f) return
+                      e.target.value = ''
+                      wait(true)
+                      try {
+                        setLogo(await resize(f, true))
+                        bump((n) => n + 1)
+                      } catch (e) {
+                        alert(problem(e))
+                      } finally {
+                        wait(false)
+                      }
+                    }}
+                  />
+                </label>
+                {logo && (
+                  <button type="button" className="text-link" onClick={() => setLogo('')}>
+                    移除 Logo
+                  </button>
+                )}
+              </div>
+            )}
+            {scanning && (
+              <p className="fine" role="status">
+                正在本机识别图片，可直接填写品名…
+              </p>
+            )}
+            {visualError && <p className="fine">本机识别暂不可用，请手动填写品名。</p>}
+            {!!predictions.length && (
+              <div className="tr-row vision-options">
+                <small>识别候选</small>
+                {predictions.map((s) => (
+                  <button
+                    type="button"
+                    key={s}
+                    aria-pressed={s === product}
+                    className={'tr-btn ' + (s === product ? 'blue' : '')}
+                    onClick={() => setProduct(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </details>
           <div className="tr-between auto-copy">
             <b>发布文案</b>
             {undo ? (
@@ -2108,20 +2266,26 @@ export function Composer({
               value={title}
               onChange={(e) => rename(e.target.value)}
               placeholder={
-                as === 'seller'
-                  ? '介绍你的产品和供货能力'
-                  : as === 'buyer'
-                    ? '说明想采购的产品和规格'
-                    : '说明可对接的市场与渠道'
+                isProject
+                  ? '让合适的搭档一眼看懂你要做的事'
+                  : as === 'seller'
+                    ? '介绍你的产品和供货能力'
+                    : as === 'buyer'
+                      ? '说明想采购的产品和规格'
+                      : '说明可对接的市场与渠道'
               }
             />
           </label>
           <label>
-            图文随笔
+            {isProject ? '项目背景（可选）' : '图文随笔'}
             <textarea
               name="note"
-              placeholder="写一个有趣的瞬间、具体用途或让人意外的细节，也可以交给 Agent。"
-              rows={6}
+              placeholder={
+                isProject
+                  ? '你观察到什么问题，为什么想做这件事？'
+                  : '写一个有趣的瞬间、具体用途或让人意外的细节，也可以交给 Agent。'
+              }
+              rows={isProject ? 2 : 6}
               maxLength={1200}
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -2140,46 +2304,53 @@ export function Composer({
               required
               maxLength={1200}
               rows={4}
-              placeholder="写明规格、地区、数量和交期。联系可通过站内洽谈。"
+              placeholder={
+                isProject
+                  ? '还缺谁、需要投入多少时间、怎么开始合作？'
+                  : '写明规格、地区、数量和交期。联系可通过站内洽谈。'
+              }
             />
           </label>
-          <SceneCoach
-            autoPolish={autoPolish}
-            consume={() => setAutoPolish(false)}
-            onBusy={setPolishing}
-            draft={{ title, note, description }}
-            channel={channel}
-            tone={tone}
-            projectKind={kind}
-            revision={revision}
-            hasMedia={!!clip || !!logo || !!coverData}
-            onRender={renderScene}
-            rendering={rendering}
-            blocked={making || busy || !!review}
-            onJobs={(jobs) => {
-              if (direct && jobs.length !== 2) return
-              setSuggested(jobs)
-            }}
-            polish={(answer) => {
-              setUndo({ title, note, description, stage, headline })
-              if (answer.note) setNote(answer.note)
-              if (answer.description) describe(answer.description)
-              if (answer.headline) {
-                caption(answer.headline)
-                markAuto(false)
-              }
-            }}
-            product={product}
-            role={as}
-            cover={coverData}
-            stage={stage}
-            apply={(i, t) => {
-              choose(i)
-              if (autoLabel) caption(lines[i] || '')
-              lock(true)
-              if (t) rename(t)
-            }}
-          />
+          <details className="project-extra" open={!isProject || autoPolish}>
+            <summary hidden={!isProject}>智能润色与场景建议（可选）</summary>
+            <SceneCoach
+              autoPolish={autoPolish}
+              consume={() => setAutoPolish(false)}
+              onBusy={setPolishing}
+              draft={{ title, note, description }}
+              channel={channel}
+              tone={tone}
+              projectKind={kind}
+              revision={revision}
+              hasMedia={!!clip || !!logo || !!coverData}
+              onRender={renderScene}
+              rendering={rendering}
+              blocked={making || busy || !!review}
+              onJobs={(jobs) => {
+                if (direct && jobs.length !== 2) return
+                setSuggested(jobs)
+              }}
+              polish={(answer) => {
+                setUndo({ title, note, description, stage, headline })
+                if (answer.note) setNote(answer.note)
+                if (answer.description) describe(answer.description)
+                if (answer.headline) {
+                  caption(answer.headline)
+                  markAuto(false)
+                }
+              }}
+              product={product}
+              role={as}
+              cover={coverData}
+              stage={stage}
+              apply={(i, t) => {
+                choose(i)
+                if (autoLabel) caption(lines[i] || '')
+                lock(true)
+                if (t) rename(t)
+              }}
+            />
+          </details>
           {renderError && <p role="alert">{renderError}</p>}
           {liveCover && (
             <button
@@ -2207,16 +2378,6 @@ export function Composer({
           )}
           {isProject && (
             <>
-              <label>
-                我能提供的资源
-                <textarea
-                  maxLength={400}
-                  rows={3}
-                  placeholder="例如，有门店试点渠道，想找能交付原型的技术搭档。请勿公开客户姓名和名单。"
-                  value={resource}
-                  onChange={(e) => describeResource(e.target.value)}
-                />
-              </label>
               {source && !source.mine && inviteOwner && (
                 <div className="team-brief">
                   <label>
@@ -2322,6 +2483,7 @@ export function Composer({
                 <p role="status">存在 0% 岗位，请说明是否另付固定费用或仅为志愿协作。</p>
               )}
               <SplitEditor
+                separateMilestone
                 value={project}
                 set={(v) => {
                   if (v.seats !== project.seats) setCustomTeam(true)
@@ -2412,7 +2574,11 @@ export function Composer({
               支持小红书、抖音、X、Instagram、TikTok、Facebook、LinkedIn、YouTube。链接追踪参数会移除。
             </small>
           </details>
-          {error && !review && <p className="fine">{error}</p>}
+          {error && !review && (
+            <p role="alert" className="fine">
+              {error}
+            </p>
+          )}
           <button disabled={busy || making || polishing} className="tr-btn blue">
             <Check />
             预览发布
